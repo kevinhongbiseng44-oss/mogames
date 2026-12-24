@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>吃飽大作戰 — 第一關 V1.14</title>
+  <title>吃飽大作戰 — 第一關 V1.15</title>
   <style>
     /* ===========================
        全域色票與基礎排版（暖黃漫畫 RPG 風）
@@ -1020,6 +1020,112 @@
     }
 
     /* ===========================
+       阿東受擊 3 秒影片視窗（橫式 4:3 顯示）
+       =========================== */
+    #adong-hit-overlay {
+      z-index: 58;
+      background: rgba(15, 18, 28, 0.82);
+    }
+    .adong-hit-box {
+      width: 100%;
+      max-width: 420px;
+      max-height: 92dvh;
+      background: #fff4e6;
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 0 8px 0 var(--ink);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .adong-hit-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #d9480f;
+    }
+    .adong-hit-timer {
+      background: #d9480f;
+      color: #ffe066;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 13px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .adong-hit-frame {
+      position: relative;
+      width: min(100%, 388px, calc(60dvh * 4 / 3));
+      aspect-ratio: 4 / 3;
+      margin: 0 auto;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .adong-hit-frame video {
+      width: 100%;
+      height: 100%;
+      /* 使用 contain 避免裁切橫式影片；若想填滿無黑邊可改為 cover */
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+    .adong-hit-placeholder {
+      width: 100%;
+      height: 100%;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      background: linear-gradient(135deg, #d9480f, #fd7e14 60%, #fab005);
+    }
+    .adong-hit-emojis {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 44px;
+      animation: danceBounce 0.35s ease-in-out infinite alternate;
+    }
+    .adong-hit-caption {
+      background: #fffdf5;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 7px 12px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: #d9480f;
+    }
+    .adong-hit-bar-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #ffe8cc;
+      overflow: hidden;
+    }
+    .adong-hit-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ffc078, #d9480f);
+      transition: width 0.08s linear;
+    }
+
+    /* ===========================
        背包與清單卡片
        =========================== */
     .close-row {
@@ -1460,7 +1566,7 @@
       <div class="title-banana">🍌</div>
       <div class="title-row">
         <h1 class="game-title">吃飽大作戰</h1>
-        <span class="version-tag">V1.14</span>
+        <span class="version-tag">V1.15</span>
       </div>
       <span class="stage-badge">第一關：深夜覺醒</span>
       <p class="title-desc">
@@ -1493,10 +1599,10 @@
     <div class="battle-card">
       <div class="battle-stage">
         <div class="battle-unit enemy">
-          <div id="battle-enemy-avatar" class="battle-avatar">🦟</div>
+          <div id="battle-enemy-avatar" class="battle-avatar">😰</div>
           <div class="battle-info">
             <div class="battle-name">
-              <span id="battle-enemy-name">三斑家蚊</span>
+              <span id="battle-enemy-name">阿東</span>
               <span id="battle-enemy-hp-text">100%</span>
             </div>
             <div class="hp-track"><div id="battle-enemy-hp" class="hp-inner hp-enemy"></div></div>
@@ -1548,7 +1654,7 @@
         <div id="battle-item-list" class="list-grid" style="margin:2px 0;"></div>
       </div>
 
-      <!-- 戰鬥失敗／被秒殺後顯示，點擊後回沙發初始點（飽足感與活力值變為 60%） -->
+      <!-- 戰鬥失敗／被秒殺後顯示，點擊後回沙發初始點 -->
       <div id="battle-leave-wrap" class="leave-wrap">
         <button id="battle-leave-btn" class="big-btn primary" type="button" onclick="leaveBattleAfterDefeat()">離開</button>
       </div>
@@ -1572,6 +1678,28 @@
       </div>
       <div class="mom-attack-bar-wrap">
         <div id="mom-attack-bar" class="mom-attack-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 阿東受擊 3 秒影片視窗（橫式 4:3 顯示） -->
+  <div id="adong-hit-overlay" class="overlay">
+    <div class="adong-hit-box">
+      <div class="adong-hit-header">
+        <span>👴 阿東被打到啦！</span>
+        <span id="adong-hit-timer" class="adong-hit-timer">3.0s</span>
+      </div>
+      <div class="adong-hit-frame">
+        <video id="adong-hit-video-el" playsinline webkit-playsinline preload="auto" style="display:none;"></video>
+        <div id="adong-hit-placeholder" class="adong-hit-placeholder">
+          <div class="adong-hit-emojis"><span>👴</span><span>💥</span><span>😤</span></div>
+          <div style="font-size:16px;font-weight:900;">臭醬! 黑史災!</div>
+          <div style="font-size:12px;opacity:0.9;">放入 assets/adong_hit.mp4 後即可自動播放 3 秒影片</div>
+        </div>
+      </div>
+      <div class="adong-hit-caption">臭醬! 黑史災!</div>
+      <div class="adong-hit-bar-wrap">
+        <div id="adong-hit-bar" class="adong-hit-bar"></div>
       </div>
     </div>
   </div>
@@ -1670,8 +1798,8 @@
         monkey_silly: 'assets/monkey_silly.png',   // 肉猴醬：裝傻／無辜撒嬌
         monkey_sneaky: 'assets/monkey_sneaky.png', // 肉猴醬：賊笑／得意
         monkey_tired: 'assets/monkey_tired.png',   // 肉猴醬：疲累／想睡
-        gian: 'assets/gian.png',                   // 查理安（委屈紅包）
-        gian_happy: 'assets/gian_happy.png',       // 查理安：喜極而泣
+        gian: 'assets/gian.png',                   // 阿東（沿用 gian.png 檔名）
+        gian_happy: 'assets/gian_happy.png',       // 阿東：喜極而泣
         shubi: 'assets/shubi.png',                 // 鼠逼（臭臉）
         shubi_hero: 'assets/shubi_hero.png',       // 鼠逼：熱血捨身相助
         shubi_laugh: 'assets/shubi_laugh.png',     // 鼠逼：爆笑
@@ -1686,7 +1814,7 @@
       audio: {
         momRoar: 'assets/mom_roar.mp3',     // 媽媽開場怒吼（選配）
         momSnore: 'assets/mom_snore.mp3',   // 媽媽睡著打呼音效（選配）
-        gianSing: 'assets/gian_sing.mp3',   // 查理安／蚊子音效（選配）
+        gianSing: 'assets/gian_sing.mp3',   // 舊預留音檔（選配）
         growl: 'assets/growl.mp3',          // 肚子咕嚕嚕叫（選配）
         banana: 'assets/banana.mp3',        // 發現黃金香蕉（選配）
         bgm: 'assets/bgm.mp3',              // 背景音樂（支援 .mp3 或自動嘗試 assets/bgm.mp4）
@@ -1695,10 +1823,13 @@
       video: {
         dance: 'assets/dance.mp4',          // 鼠逼的搞笑舞影片（選配）
         momAttack: 'assets/mom_attack.mp4', // 媽媽攻擊時的 4 秒影片（直式 3:4，選配）
+        adongHit: 'assets/adong_hit.mp4',   // 阿東被攻擊時的 3 秒影片（橫式 4:3，選配）
       },
     };
 
     const SPAWN_POS = { x: 405, y: 240 }; // 沙發初始點
+    // 關燈彩蛋觸發區：電腦房與主角房中間空間右側牆壁（x: 982..1000, y: 442..564）
+    const LIGHT_SWITCH_WALL = { x: 982, y: 442, w: 18, h: 122 };
 
     // =====================================================
     // 基礎 DOM / 提示 / 錯誤防呆工具
@@ -1848,11 +1979,11 @@
           }
         } catch (_) {}
       },
-      tone(freq = 440, dur = 0.1, type = 'sine', gainVal = 0.1, delay = 0) {
-        if (this.muted) return null;
+      tone(freq = 440, dur = 0.1, type = 'sine', gainVal = 0.1, delay = 0, trackSnore = false) {
+        if (this.muted) return;
         try {
           this.ensure();
-          if (!this.ctx) return null;
+          if (!this.ctx) return;
           const now = this.ctx.currentTime + Math.max(0, delay);
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
@@ -1869,10 +2000,27 @@
           gain.connect(this.ctx.destination);
           osc.start(now);
           osc.stop(now + safeDur + 0.015);
-          return osc;
-        } catch (_) {
-          return null;
-        }
+          if (trackSnore) {
+            this.snoreNodes.push(osc);
+            osc.onended = () => {
+              this.snoreNodes = this.snoreNodes.filter((n) => n !== osc);
+            };
+          }
+        } catch (_) {}
+      },
+      stopSnoreNodes() {
+        this.snoreNodes.forEach((osc) => {
+          try { osc.stop(); } catch (_) {}
+        });
+        this.snoreNodes = [];
+      },
+      stopFile(key) {
+        const a = this.audioFiles[key];
+        if (!a) return;
+        try {
+          a.pause();
+          a.currentTime = 0;
+        } catch (_) {}
       },
       playFile(key, fallbackFn) {
         if (this.muted) return;
@@ -1893,7 +2041,7 @@
           const p = a.play();
           if (p && typeof p.catch === 'function') {
             p.catch((err) => {
-              // 忽略因主動呼叫 pause() 停止音效所造成的 AbortError，避免誤觸發備援合成音
+              // 若是因為主動 pause/stop 觸發的 AbortError，不視為檔案失敗也不補播合成音
               if (err && err.name === 'AbortError') return;
               this.fileFailed[key] = true;
               if (typeof fallbackFn === 'function') fallbackFn();
@@ -1904,26 +2052,15 @@
           if (typeof fallbackFn === 'function') fallbackFn();
         }
       },
-      stopFile(key) {
-        const a = this.audioFiles[key];
-        if (!a) return;
-        try {
-          a.pause();
-          if (a.readyState >= 1) a.currentTime = 0;
-        } catch (_) {}
-      },
-      stopSnoreNodes() {
-        this.snoreNodes.forEach((osc) => {
-          try { osc.stop(); } catch (_) {}
-          try { osc.disconnect(); } catch (_) {}
-        });
-        this.snoreNodes = [];
-      },
     };
 
     const SFX = {
       click() {
         SafeAudio.tone(620, 0.055, 'triangle', 0.07, 0);
+      },
+      lightSwitch() {
+        SafeAudio.tone(1800, 0.03, 'square', 0.1, 0);
+        SafeAudio.tone(180, 0.06, 'triangle', 0.09, 0.025);
       },
       item() {
         SafeAudio.tone(523, 0.09, 'triangle', 0.11, 0);
@@ -1966,15 +2103,15 @@
         });
       },
       snore() {
+        // 媽媽戰鬥／攻擊模式期間禁止播放打呼聲
+        if (state && state.mode === 'battle' && state.battle && isMomBattleId(state.battle.enemy.id)) {
+          return;
+        }
         SafeAudio.playFile('momSnore', () => {
-          SafeAudio.stopSnoreNodes();
-          const nodes = [
-            SafeAudio.tone(92, 0.36, 'sawtooth', 0.08, 0),
-            SafeAudio.tone(76, 0.42, 'triangle', 0.1, 0.18),
-            SafeAudio.tone(128, 0.24, 'sawtooth', 0.05, 0.68),
-            SafeAudio.tone(105, 0.22, 'triangle', 0.06, 0.85),
-          ];
-          SafeAudio.snoreNodes = nodes.filter(Boolean);
+          SafeAudio.tone(92, 0.36, 'sawtooth', 0.08, 0, true);
+          SafeAudio.tone(76, 0.42, 'triangle', 0.1, 0.18, true);
+          SafeAudio.tone(128, 0.24, 'sawtooth', 0.05, 0.68, true);
+          SafeAudio.tone(105, 0.22, 'triangle', 0.06, 0.85, true);
         });
       },
       stopSnore() {
@@ -2011,7 +2148,6 @@
         const list = [];
         if (primaryUrl) {
           list.push(primaryUrl);
-          // 若設定的是預設 assets/ 路徑，自動補上 .mp4 / .mp3 互換備援
           if (/^assets\/[^/]+\.mp3$/i.test(primaryUrl)) {
             list.push(primaryUrl.replace(/\.mp3$/i, '.mp4'));
           } else if (/^assets\/[^/]+\.mp4$/i.test(primaryUrl)) {
@@ -2130,7 +2266,7 @@
     };
 
     // =====================================================
-    // 頭像、地圖座標、道具與敵人定義
+    // 頭像、地圖座標、道具與敵人定義（100% 沿用 index11.html 原版配置）
     // =====================================================
     const WORLD_W = 1000;
     const WORLD_H = 1000;
@@ -2213,19 +2349,17 @@
     ];
 
     const TABLET_POS = { x: 545, y: 900 };
-    // 彩蛋觸發區：電腦房與主角房中間空間右側牆壁（y:442..564）
-    const LIGHT_SWITCH_WALL = { x: 982, y: 442, w: 18, h: 122 };
 
     const ITEM_DEFS = {
       watermelon: { name: '西瓜', emoji: '🍉', desc: '冰冰涼涼大西瓜，恢復 50% 飽足感', consumable: true, healHp: 50 },
       penguin: { name: '企鵝玩偶', emoji: '🐧', desc: '肉猴醬最愛的抱枕（收集道具）', consumable: false },
       squishy: { name: '捏捏樂', emoji: '🐾', desc: '超療癒紓壓小物，按下去會啾啾叫（收集道具）', consumable: false },
       homework: { name: '作業', emoji: '📝', desc: '還沒寫完的神祕作業……（收集道具）', consumable: false },
-      idolCards: { name: '偶像卡片', emoji: '🃏', desc: '幫助查理安打敗三斑家蚊獲得，之後關卡能賣錢！', consumable: false },
+      idolCards: { name: '偶像卡片', emoji: '🃏', desc: '幫助阿東獲得，之後關卡能賣錢！', consumable: false },
       papaya: { name: '木瓜', emoji: '🍈', desc: '對付最後一關魔王關卡才能使用！', consumable: false },
+      bottle: { name: '寶特瓶', emoji: '🧴', desc: '可回收的寶特瓶（可重複使用的戰鬥道具）', consumable: true, reusable: true },
+      can: { name: '鐵鋁罐', emoji: '🥫', desc: '壓扁的鐵鋁罐（可重複使用的戰鬥道具）', consumable: true, reusable: true },
       swatter: { name: '電蚊拍', emoji: '🏸', desc: '劈啪作響的居家網拍（可重複使用）', consumable: true, reusable: true },
-      bottle: { name: '寶特瓶', emoji: '🧴', desc: '阿東最喜歡的回收物（可重複使用）', consumable: true, reusable: true },
-      can: { name: '鐵鋁罐', emoji: '🥫', desc: '阿東最喜歡的回收物（可重複使用）', consumable: true, reusable: true },
       boba: { name: '珍珠奶茶', emoji: '🧋', desc: '恢復 45% 飽足感與 40% 活力值', consumable: true, healHp: 45, healSp: 20 },
       onigiri: { name: '吃剩的御飯糰', emoji: '🍙', desc: '恢復 35% 飽足感', consumable: true, healHp: 35 },
       earplugs: { name: '噪音耳塞', emoji: '🎧', desc: '恢復 40% 活力值並提升防禦', consumable: true, healSp: 20 },
@@ -2245,7 +2379,8 @@
         id: 'adong', name: '阿東', portrait: 'gian', maxHp: 100, atk: 30,
         warn: '', oneshot: false,
         moves: [
-          { name: '阿公呸呸攻擊', sfx: 'hit', dmg: [30, 30], spDmg: 15, msg: '阿東朝你大喊：「臭醬! 黑史災!」' },
+          { name: '阿公的碎碎念', sfx: 'hit', dmg: [30, 30], spDmg: 15, msg: '阿東念不停：「臭醬! 黑史災!」' },
+          { name: '呸呸呸反擊', sfx: 'hit', dmg: [30, 30], spDmg: 15, msg: '阿東氣呼呼：「皮在癢喔! 呸呸胚!」' },
         ],
       },
       mosquito: {
@@ -2300,20 +2435,22 @@
     let redLightTimer = null;
     let momAttackEndTimer = null;
     let momAttackTickTimer = null;
+    let adongHitEndTimer = null;
+    let adongHitTickTimer = null;
     let danceBtnTimer = null;
     let danceBtnRemain = 0;
+    let pendingLightSwitch = false;
     const HAOHAO_OPTIONS = ['好油喔!', '阿鳥威!', '牛逼!'];
     const haohaoQuizSelected = new Set();
     const ripples = [];
     let walkableGrid = [];
     let lastTs = 0;
-    let pendingLightSwitch = false;
 
     function initState() {
       clearBattleTimers();
       clearDanceTimer();
-      haohaoQuizSelected.clear();
       pendingLightSwitch = false;
+      haohaoQuizSelected.clear();
       buildWalkableGrid();
       state = {
         mode: 'title', // title | explore | dialogue | battle | video | tablet | ending
@@ -2354,7 +2491,8 @@
           gotToyBox: false,
           shubiStage: 0,
           gotShubiSkill: false,
-          charlieAppeared: false,
+          charlieAppeared: false, // 第二次鼠逼互動完成後「阿東」才會出現
+          adongDefeated: false,
           mosquitoDefeated: false,
           metGian: false,
           metShubi: false,
@@ -2383,49 +2521,6 @@
       updateHUD();
     }
 
-    // 切換關燈彩蛋暗灰效果（只影響地圖畫布，不影響頂部狀態列顏色）
-    function setLightsOff(off) {
-      if (state) state.lightsOff = !!off;
-      const cv = byId('game-canvas');
-      if (cv) cv.classList.toggle('lights-off', !!off);
-      const dlg = byId('dialogue-overlay');
-      if (dlg) dlg.classList.toggle('lights-off-dlg', !!off);
-    }
-
-    // 觸發關燈彩蛋：地圖變暗灰 → 媽媽生氣 → 主角驚訝 → 回沙發且飽足感與活力值變為 90%
-    function triggerLightOffEasterEgg() {
-      if (!state || state.mode !== 'explore' || state.lightsOff) return;
-      pendingLightSwitch = false;
-      state.path = [];
-      releaseAllDirs();
-      setLightsOff(true);
-      SafeAudio.tone(1100, 0.035, 'square', 0.1, 0);
-      SafeAudio.tone(240, 0.05, 'triangle', 0.12, 0.04);
-      haptic(35);
-      showDialogue([
-        {
-          speaker: '媽媽',
-          portrait: 'mom_angry',
-          sfx: 'roar',
-          text: '是誰把電燈關掉了? 白目@@!',
-        },
-        {
-          speaker: '肉猴醬',
-          portrait: 'monkey_scared',
-          text: '挖哩咧，豬妞!!!',
-        },
-      ], () => {
-        state.player.x = SPAWN_POS.x;
-        state.player.y = SPAWN_POS.y;
-        state.path = [];
-        state.player.hp = Math.round(state.player.maxHp * 0.9);
-        state.player.sp = Math.round(state.player.maxSp * 0.9);
-        state.tiredToastShown = false;
-        setLightsOff(false);
-        updateHUD();
-      });
-    }
-
     function clearRedLightTimer() {
       if (redLightTimer) {
         clearInterval(redLightTimer);
@@ -2452,11 +2547,31 @@
       closeModal('mom-attack-overlay');
     }
 
+    function clearAdongHitVideo() {
+      if (adongHitEndTimer) {
+        clearTimeout(adongHitEndTimer);
+        adongHitEndTimer = null;
+      }
+      if (adongHitTickTimer) {
+        clearInterval(adongHitTickTimer);
+        adongHitTickTimer = null;
+      }
+      const v = byId('adong-hit-video-el');
+      if (v) {
+        try {
+          v.pause();
+          if (v.readyState >= 1) v.currentTime = 0;
+        } catch (_) {}
+      }
+      closeModal('adong-hit-overlay');
+    }
+
     function clearBattleTimers() {
       battleTimers.forEach((id) => clearTimeout(id));
       battleTimers = [];
       clearRedLightTimer();
       clearMomAttackVideo();
+      clearAdongHitVideo();
     }
 
     function clearDanceTimer() {
@@ -2473,6 +2588,41 @@
         if (state && state.mode === 'battle') fn();
       }, ms);
       battleTimers.push(id);
+    }
+
+    // =====================================================
+    // 關燈彩蛋切換控制（僅讓地圖變暗灰色，狀態列保持原色）
+    // =====================================================
+    function setLightsOff(on) {
+      const flag = Boolean(on);
+      if (state) state.lightsOff = flag;
+      const c = byId('game-canvas');
+      if (c) c.classList.toggle('lights-off', flag);
+      const dlg = byId('dialogue-overlay');
+      if (dlg) dlg.classList.toggle('lights-off-dlg', flag);
+    }
+
+    function triggerLightOffEasterEgg() {
+      if (!state || state.mode !== 'explore' || state.lightsOff) return;
+      pendingLightSwitch = false;
+      releaseAllDirs();
+      state.path = [];
+      setLightsOff(true);
+      SFX.lightSwitch();
+      haptic(35);
+      showDialogue([
+        { speaker: '媽媽', portrait: 'mom_angry', sfx: 'roar', text: '是誰把電燈關掉了? 白目@@!' },
+        { speaker: '肉猴醬', portrait: 'monkey_scared', text: '挖哩咧，豬妞!!!' },
+      ], () => {
+        setLightsOff(false);
+        state.player.x = SPAWN_POS.x;
+        state.player.y = SPAWN_POS.y;
+        state.path = [];
+        state.player.hp = Math.round(state.player.maxHp * 0.9); // 90%
+        state.player.sp = Math.round(state.player.maxSp * 0.9); // 90%
+        state.tiredToastShown = false;
+        updateHUD();
+      });
     }
 
     // =====================================================
@@ -2670,6 +2820,8 @@
       state.path = [];
       state.mode = 'dialogue';
       state.dialogue = { queue: queue.slice(), index: 0, onComplete };
+      const dlg = byId('dialogue-overlay');
+      if (dlg) dlg.classList.toggle('lights-off-dlg', Boolean(state.lightsOff));
       openModal('dialogue-overlay');
       renderCurrentDialogue();
     }
@@ -2682,8 +2834,8 @@
         state.dialogue = null;
         closeModal('dialogue-overlay');
         state.mode = 'explore';
-        if (typeof cb === 'function') cb();
         checkTiredState(true);
+        if (typeof cb === 'function') cb();
         return;
       }
 
@@ -2847,9 +2999,10 @@
       }
     }
 
+    // 阿東互動對話與戰鬥入口
     function interactGian() {
       if (!state.flags.charlieAppeared) return;
-      if (state.flags.mosquitoDefeated) {
+      if (state.flags.adongDefeated || state.flags.mosquitoDefeated) {
         showDialogue([
           { speaker: '阿東', portrait: 'gian_happy', text: '我看一下你們家有啥好吃的???' },
         ]);
@@ -2873,7 +3026,7 @@
                     choices: [
                       {
                         label: '等我唷!',
-                        cls: 'success',
+                        cls: 'primary',
                         action: () => { startBattle('adong'); },
                       },
                       {
@@ -2944,7 +3097,7 @@
         {
           speaker: '鼠逼',
           portrait: 'shubi_laugh',
-          text: state.flags.mosquitoDefeated
+          text: (state.flags.adongDefeated || state.flags.mosquitoDefeated)
             ? '幹得漂亮～你跟阿東都搞定啦！有空再一起跳搞笑舞！'
             : '快拿著寶特瓶去找神秘人吧！豬妞~',
         },
@@ -3337,6 +3490,7 @@
     // 媽媽攻擊 4 秒影片播放（直式 3:4，支援 assets/mom_attack.mp4，失敗退回動畫）
     // =====================================================
     function playMomAttackVideo(moveName, onDone) {
+      SFX.stopSnore();
       clearMomAttackVideo();
       const v = byId('mom-attack-video-el');
       const ph = byId('mom-attack-placeholder');
@@ -3349,9 +3503,9 @@
       if (moveEl) moveEl.textContent = moveName || '媽媽暴走中！';
       if (timerEl) timerEl.textContent = '4.0s';
       if (barEl) barEl.style.width = '100%';
-      // 暫停背景戰鬥音樂與媽媽打呼聲，讓攻擊影片聲音清楚播放
+
+      // 暫停背景戰鬥音樂，讓攻擊影片聲音清楚播放
       BGM.pause();
-      SFX.stopSnore();
 
       if (v && ph) {
         v.style.display = 'none';
@@ -3421,6 +3575,91 @@
       }, 80);
 
       momAttackEndTimer = setTimeout(finish, durationMs);
+    }
+
+    // =====================================================
+    // 阿東被攻擊 3 秒影片播放（橫式 4:3，支援 assets/adong_hit.mp4，失敗退回動畫）
+    // =====================================================
+    function playAdongHitVideo(onDone) {
+      clearAdongHitVideo();
+      const v = byId('adong-hit-video-el');
+      const ph = byId('adong-hit-placeholder');
+      const timerEl = byId('adong-hit-timer');
+      const barEl = byId('adong-hit-bar');
+
+      if (timerEl) timerEl.textContent = '3.0s';
+      if (barEl) barEl.style.width = '100%';
+      // 暫停戰鬥音樂，讓影片聲音能清楚播放
+      BGM.pause();
+
+      if (v && ph) {
+        v.style.display = 'none';
+        ph.style.display = 'flex';
+        const src = ASSETS.video.adongHit;
+        if (src && v.dataset.failed !== '1') {
+          if (!v.dataset.bound) {
+            v.dataset.bound = '1';
+            const showVideo = () => {
+              if (v.dataset.failed === '1') return;
+              v.style.display = 'block';
+              ph.style.display = 'none';
+            };
+            v.addEventListener('loadedmetadata', showVideo);
+            v.addEventListener('loadeddata', showVideo);
+            v.addEventListener('playing', showVideo);
+            v.addEventListener('error', () => {
+              v.dataset.failed = '1';
+              v.style.display = 'none';
+              ph.style.display = 'flex';
+            });
+            v.src = src;
+          } else if (v.readyState >= 1) {
+            v.style.display = 'block';
+            ph.style.display = 'none';
+          }
+          try {
+            v.muted = false;
+            v.currentTime = 0;
+            const p = v.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                // 若手機瀏覽器阻擋有聲播放，自動改靜音重試一次
+                try {
+                  v.muted = true;
+                  const p2 = v.play();
+                  if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+                } catch (_) {}
+              });
+            }
+          } catch (_) {}
+        }
+      }
+
+      openModal('adong-hit-overlay');
+
+      const durationMs = 3000;
+      const startAt = performance.now();
+      let finished = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearAdongHitVideo();
+        if (state && state.mode === 'battle' && state.battle && !state.battle.defeated) {
+          BGM.play('battle');
+        }
+        if (typeof onDone === 'function') onDone();
+      };
+
+      adongHitTickTimer = setInterval(() => {
+        const elapsed = performance.now() - startAt;
+        const remain = Math.max(0, durationMs - elapsed);
+        if (timerEl) timerEl.textContent = `${(remain / 1000).toFixed(1)}s`;
+        if (barEl) barEl.style.width = `${Math.max(0, (remain / durationMs) * 100)}%`;
+        if (elapsed >= durationMs) finish();
+      }, 80);
+
+      adongHitEndTimer = setTimeout(finish, durationMs);
     }
 
     // =====================================================
@@ -3542,7 +3781,7 @@
     }
 
     // =====================================================
-    // 回合制搞笑戰鬥系統（含戰敗停留「離開」與媽媽 4 秒攻擊影片）
+    // 回合制搞笑戰鬥系統（含戰敗停留「離開」、媽媽 4 秒攻擊影片、阿東 3 秒受擊影片）
     // =====================================================
     function isMomBattleId(enemyId) {
       return enemyId === 'mom_oneshot' || enemyId === 'mom_sleep1' || enemyId === 'mom_sleep2';
@@ -3583,17 +3822,16 @@
         redLightActive: false,
         redLightCount: 3,
         recycleHitCount: 0,
-        usedRecycleItems: {}, // 記錄本場戰鬥已對阿東使用過的回收道具（同一種僅第一次 50%）
+        usedRecycleItems: {}, // 同種回收物對阿東僅第一次造成 50% 傷害
       };
       if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.remove('show');
       if (byId('battle-cmds')) byId('battle-cmds').style.display = 'grid';
 
-      BGM.play('battle', true);
-
-      // 媽媽戰鬥／攻擊模式下，立即停止媽媽打呼聲音（mom_snore.mp3）
       if (isMomBattleId(enemyId)) {
         SFX.stopSnore();
       }
+      BGM.play('battle', true);
+
       toggleBattleSub(null);
       updateBattleUI();
       byId('battle-log').textContent = `遭遇了「${tpl.name}」！`;
@@ -3610,6 +3848,7 @@
     function momInstantKill() {
       const b = state.battle;
       if (!b || b.defeated) return;
+      SFX.stopSnore();
       const move = b.enemy.moves[0];
       b.enemyPortrait = 'mom_angry';
       b.heroPortrait = 'monkey_scared';
@@ -3632,8 +3871,8 @@
       const b = state.battle;
       if (!b) return;
       clearBattleTimers();
-      BGM.stop();
       SFX.stopSnore();
+      BGM.stop();
       b.busy = true;
       b.defeated = true;
       b.defeatReason = reason || b.enemy.id;
@@ -3647,7 +3886,7 @@
       updateBattleUI();
     }
 
-    // 點擊「離開」：回到沙發初始點（阿東戰敗回滿 100%，其餘 60%）
+    // 點擊「離開」：回到沙發初始點（阿東戰敗回 100%，其餘回 60%）
     function leaveBattleAfterDefeat() {
       if (!state || !state.battle || !state.battle.defeated) return;
       const reason = state.battle.defeatReason;
@@ -3661,9 +3900,13 @@
       state.player.x = SPAWN_POS.x;
       state.player.y = SPAWN_POS.y;
       state.path = [];
-      const restoreRatio = reason === 'adong' ? 1 : 0.6;
-      state.player.hp = Math.round(state.player.maxHp * restoreRatio);
-      state.player.sp = Math.round(state.player.maxSp * restoreRatio);
+      if (reason === 'adong') {
+        state.player.hp = state.player.maxHp; // 100%
+        state.player.sp = state.player.maxSp; // 100%
+      } else {
+        state.player.hp = Math.round(state.player.maxHp * 0.6); // 60%
+        state.player.sp = Math.round(state.player.maxSp * 0.6); // 60%
+      }
       state.tiredToastShown = false;
       state.mode = 'explore';
       updateHUD();
@@ -3792,13 +4035,14 @@
       }
       box.innerHTML = entries.map(([k, qty]) => {
         const d = ITEM_DEFS[k];
+        const actLabel = k === 'swatter' ? '揮拍' : ((k === 'bottle' || k === 'can') ? '丟出' : '使用');
         return `
           <div class="item-row">
             <div>
               <div class="item-name">${d.emoji} ${d.name}${d.reusable ? '' : ` ×${qty}`}</div>
               <div class="item-desc">${d.desc}</div>
             </div>
-            <button class="mini-btn" onclick="battleUseItem('${k}')">${k === 'swatter' ? '揮拍' : '使用'}</button>
+            <button class="mini-btn" onclick="battleUseItem('${k}')">${actLabel}</button>
           </div>
         `;
       }).join('');
@@ -3817,8 +4061,8 @@
     }
 
     function triggerMomRedLight(b) {
-      clearBattleTimers();
       SFX.stopSnore();
+      clearBattleTimers();
       b.redLightTriggered = true;
       b.redLightActive = true;
       b.invincible = true;
@@ -3909,12 +4153,25 @@
       if (type === 'attack') {
         b.heroPortrait = 'monkey_silly';
         if (b.enemy.id === 'adong') {
-          const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
-          b.hp = Math.max(0, b.hp - dmg);
-          SFX.hit();
-          haptic(16);
-          triggerShake('battle-enemy-avatar');
-          byId('battle-log').textContent = '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）';
+          // 攻擊阿東時，先播放橫式 4:3 的 3 秒受擊影片並顯示「臭醬! 黑史災!」
+          b.enemyPortrait = 'gian';
+          updateBattleUI();
+          playAdongHitVideo(() => {
+            if (!state || !state.battle || state.battle.defeated) return;
+            const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+            b.hp = Math.max(0, b.hp - dmg);
+            SFX.hit();
+            haptic(16);
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）';
+            updateBattleUI();
+            if (b.hp <= 0) {
+              scheduleBattle(battleVictory, 750);
+            } else {
+              scheduleBattle(enemyTurn, 850);
+            }
+          });
+          return;
         } else if (b.enemy.id === 'mosquito') {
           const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.1));
           b.hp = Math.max(0, b.hp - dmg);
@@ -3994,75 +4251,88 @@
       b.busy = true;
       toggleBattleSub(null);
 
-      const isMosquito = b.enemy.id === 'mosquito';
       const isAdong = b.enemy.id === 'adong';
+      const isMosquito = b.enemy.id === 'mosquito';
       const tenPct = Math.max(1, Math.round(b.enemy.maxHp * 0.1));
       const onePct = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
 
-      if (sk === 'eyes') {
-        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (12 + Math.floor(Math.random() * 6)));
-        b.hp = Math.max(0, b.hp - dmg);
-        if (!isAdong) {
-          b.stunEnemy = 1;
-          b.atkDown = 2;
+      const applySkillEffect = () => {
+        if (!state || !state.battle || state.battle.defeated) return;
+        if (sk === 'eyes') {
+          const dmg = isAdong ? onePct : (isMosquito ? tenPct : (12 + Math.floor(Math.random() * 6)));
+          b.hp = Math.max(0, b.hp - dmg);
+          if (!isAdong) {
+            b.stunEnemy = 1;
+            b.atkDown = 2;
+          }
+          b.heroPortrait = 'monkey_silly';
+          if (isMomBattleId(b.enemy.id)) b.enemyPortrait = 'mom_dizzy';
+          SFX.item();
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = isAdong
+            ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+            : (isMosquito
+              ? '肉猴醬亮出「🥺 無辜大眼」！只造成 10% 傷害，但三斑家蚊呆住 1 回合！'
+              : `肉猴醬亮出「🥺 無辜大眼」！造成 ${dmg} 傷害，${b.enemy.name} 心軟發呆 1 回合！`);
+        } else if (sk === 'cuddle') {
+          const heal = 26;
+          const dmg = isAdong ? onePct : (isMosquito ? tenPct : (16 + Math.floor(Math.random() * 6)));
+          state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
+          b.hp = Math.max(0, b.hp - dmg);
+          b.heroPortrait = 'monkey_happy';
+          SFX.heal();
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = isAdong
+            ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+            : (isMosquito
+              ? `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，但對三斑家蚊只造成 10% 傷害！`
+              : `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，並造成 ${dmg} 爆擊傷害！`);
+        } else if (sk === 'shubi') {
+          const dmg = isAdong ? onePct : (isMosquito ? tenPct : (18 + Math.floor(Math.random() * 6)));
+          b.hp = Math.max(0, b.hp - dmg);
+          if (!isAdong) b.shield = true;
+          b.heroPortrait = 'shubi_hero';
+          SFX.win();
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = isAdong
+            ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+            : (isMosquito
+              ? '「🐭 鼠逼捨身相助」！幫你套上減傷護盾，但只對三斑家蚊造成 10% 傷害！'
+              : `「🐭 鼠逼捨身相助」！衝出來吐槽「好吵喔！」造成 ${dmg} 傷害並套上減傷護盾！`);
         }
-        b.heroPortrait = 'monkey_silly';
-        if (isMomBattleId(b.enemy.id)) b.enemyPortrait = 'mom_dizzy';
-        SFX.item();
-        triggerShake('battle-enemy-avatar');
-        byId('battle-log').textContent = isAdong
-          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
-          : (isMosquito
-            ? '肉猴醬亮出「🥺 無辜大眼」！只造成 10% 傷害，但三斑家蚊呆住 1 回合！'
-            : `肉猴醬亮出「🥺 無辜大眼」！造成 ${dmg} 傷害，${b.enemy.name} 心軟發呆 1 回合！`);
-      } else if (sk === 'cuddle') {
-        const heal = 26;
-        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (16 + Math.floor(Math.random() * 6)));
-        state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
-        b.hp = Math.max(0, b.hp - dmg);
-        b.heroPortrait = 'monkey_happy';
-        SFX.heal();
-        triggerShake('battle-enemy-avatar');
-        byId('battle-log').textContent = isAdong
-          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
-          : (isMosquito
-            ? `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，但對三斑家蚊只造成 10% 傷害！`
-            : `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，並造成 ${dmg} 爆擊傷害！`);
-      } else if (sk === 'shubi') {
-        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (18 + Math.floor(Math.random() * 6)));
-        b.hp = Math.max(0, b.hp - dmg);
-        if (!isAdong) b.shield = true;
-        b.heroPortrait = 'shubi_hero';
-        SFX.win();
-        triggerShake('battle-enemy-avatar');
-        byId('battle-log').textContent = isAdong
-          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
-          : (isMosquito
-            ? '「🐭 鼠逼捨身相助」！幫你套上減傷護盾，但只對三斑家蚊造成 10% 傷害！'
-            : `「🐭 鼠逼捨身相助」！衝出來吐槽「好吵喔！」造成 ${dmg} 傷害並套上減傷護盾！`);
-      }
 
-      if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
-        b.enemyPortrait = 'mom_dizzy';
+        if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
+          b.enemyPortrait = 'mom_dizzy';
+        }
+        if (checkMomRedLight(b)) return;
+        updateBattleUI();
+        if (b.hp <= 0) {
+          scheduleBattle(battleVictory, 800);
+        } else {
+          scheduleBattle(enemyTurn, 900);
+        }
+      };
+
+      if (isAdong) {
+        b.enemyPortrait = 'gian';
+        b.heroPortrait = sk === 'shubi' ? 'shubi_hero' : (sk === 'cuddle' ? 'monkey_happy' : 'monkey_silly');
+        updateBattleUI();
+        playAdongHitVideo(applySkillEffect);
+        return;
       }
-      if (checkMomRedLight(b)) return;
-      updateBattleUI();
-      if (b.hp <= 0) {
-        scheduleBattle(battleVictory, 800);
-      } else {
-        scheduleBattle(enemyTurn, 900);
-      }
+      applySkillEffect();
     }
 
     function battleUseItem(key) {
       const b = state.battle;
       if (!b || b.busy || b.defeated || !state.inventory[key]) return;
       const d = ITEM_DEFS[key];
+      if (!d) return;
 
-      if (key === 'swatter' && b.invincible) {
+      if ((key === 'swatter' || key === 'bottle' || key === 'can') && b.invincible) {
         SFX.error();
         toggleBattleSub(null);
-        byId('battle-log').textContent = '媽媽「123木頭人」無敵中！電蚊拍無效，快用「鼠逼捨身相助」反擊！';
+        byId('battle-log').textContent = '媽媽「123木頭人」無敵中！道具無效，快用「鼠逼捨身相助」反擊！';
         showToast('⚠️ 媽媽無敵中！快用「鼠逼捨身相助」反擊！');
         return;
       }
@@ -4072,39 +4342,46 @@
       b.busy = true;
       toggleBattleSub(null);
 
+      // 寶特瓶／鐵鋁罐不會消失；對阿東僅同一種道具第一次造成 50% 傷害，第二次起只造成 1%
       if (key === 'bottle' || key === 'can') {
         if (b.enemy.id === 'adong') {
-          if (!b.usedRecycleItems) b.usedRecycleItems = {};
-          const alreadyUsed = Boolean(b.usedRecycleItems[key]);
-          if (!alreadyUsed) {
-            b.usedRecycleItems[key] = true;
-            const dmg = Math.round(b.enemy.maxHp * 0.5);
-            b.hp = Math.max(0, b.hp - dmg);
-            b.recycleHitCount = (b.recycleHitCount || 0) + 1;
-            b.heroPortrait = 'monkey_happy';
-            b.enemyPortrait = 'gian_happy';
-            SFX.item();
-            haptic(30);
-            triggerShake('battle-enemy-avatar');
-            byId('battle-log').textContent = b.recycleHitCount === 1
-              ? `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「還有嗎? 快一點喔!!」`
-              : `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「對嘛! 這樣才是乖孫~~」`;
-          } else {
-            const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
-            b.hp = Math.max(0, b.hp - dmg);
-            b.heroPortrait = 'monkey_silly';
-            b.enemyPortrait = 'gian';
-            SFX.hit();
-            haptic(16);
-            triggerShake('battle-enemy-avatar');
-            byId('battle-log').textContent = `重複丟出「${d.emoji} ${d.name}」沒有作用了！阿東：「這你給過啦！」（只造成 1% 傷害）`;
-          }
+          const applyRecycleHit = () => {
+            if (!state || !state.battle || state.battle.defeated) return;
+            if (!b.usedRecycleItems) b.usedRecycleItems = {};
+            const alreadyUsed = Boolean(b.usedRecycleItems[key]);
+            if (!alreadyUsed) {
+              b.usedRecycleItems[key] = true;
+              const dmg = Math.round(b.enemy.maxHp * 0.5);
+              b.hp = Math.max(0, b.hp - dmg);
+              b.recycleHitCount = (b.recycleHitCount || 0) + 1;
+              b.heroPortrait = 'monkey_happy';
+              b.enemyPortrait = 'gian_happy';
+              SFX.item();
+              haptic(30);
+              triggerShake('battle-enemy-avatar');
+              byId('battle-log').textContent = b.recycleHitCount === 1
+                ? `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「還有嗎? 快一點喔!!」`
+                : `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「對嘛! 這樣才是乖孫~~」`;
+            } else {
+              const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+              b.hp = Math.max(0, b.hp - dmg);
+              b.heroPortrait = 'monkey_silly';
+              b.enemyPortrait = 'gian';
+              SFX.hit();
+              haptic(16);
+              triggerShake('battle-enemy-avatar');
+              byId('battle-log').textContent = `重複丟出「${d.emoji} ${d.name}」沒有作用了！阿東：「這你給過啦！」（只造成 1% 傷害）`;
+            }
+            updateBattleUI();
+            if (b.hp <= 0) {
+              scheduleBattle(battleVictory, 950);
+            } else {
+              scheduleBattle(enemyTurn, 950);
+            }
+          };
+          b.enemyPortrait = 'gian';
           updateBattleUI();
-          if (b.hp <= 0) {
-            scheduleBattle(battleVictory, 950);
-          } else {
-            scheduleBattle(enemyTurn, 950);
-          }
+          playAdongHitVideo(applyRecycleHit);
         } else {
           SFX.click();
           b.heroPortrait = 'monkey_silly';
@@ -4116,29 +4393,46 @@
       }
 
       if (key === 'swatter') {
-        SFX.swat();
-        haptic(35);
-        b.heroPortrait = 'monkey_sneaky';
-        if (b.enemy.id === 'mosquito') {
-          const dmg = 55;
-          b.hp = Math.max(0, b.hp - dmg);
-          triggerShake('battle-enemy-avatar');
-          byId('battle-log').textContent = `啪滋！！肉猴醬揮出「🏸 電蚊拍」精準命中！造成 ${dmg}% 超大量傷害！`;
+        const applySwatterHit = () => {
+          if (!state || !state.battle || state.battle.defeated) return;
+          SFX.swat();
+          haptic(35);
+          b.heroPortrait = 'monkey_sneaky';
+          if (b.enemy.id === 'mosquito') {
+            const dmg = 55;
+            b.hp = Math.max(0, b.hp - dmg);
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = `啪滋！！肉猴醬揮出「🏸 電蚊拍」精準命中！造成 ${dmg}% 超大量傷害！`;
+          } else if (b.enemy.id === 'adong') {
+            const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+            b.hp = Math.max(0, b.hp - dmg);
+            b.enemyPortrait = 'gian';
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）';
+          } else {
+            const dmg = 5;
+            b.hp = Math.max(0, b.hp - dmg);
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = '揮了揮「🏸 電蚊拍」……這裡沒有蚊子啦，只造成了 5 點刮痧傷害！';
+          }
+          if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
+            b.enemyPortrait = 'mom_dizzy';
+          }
+          if (checkMomRedLight(b)) return;
+          updateBattleUI();
+          if (b.hp <= 0) {
+            scheduleBattle(battleVictory, 750);
+          } else {
+            scheduleBattle(enemyTurn, 850);
+          }
+        };
+        if (b.enemy.id === 'adong') {
+          b.enemyPortrait = 'gian';
+          b.heroPortrait = 'monkey_sneaky';
+          updateBattleUI();
+          playAdongHitVideo(applySwatterHit);
         } else {
-          const dmg = 5;
-          b.hp = Math.max(0, b.hp - dmg);
-          triggerShake('battle-enemy-avatar');
-          byId('battle-log').textContent = '揮了揮「🏸 電蚊拍」……這裡沒有蚊子啦，只造成了 5 點刮痧傷害！';
-        }
-        if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
-          b.enemyPortrait = 'mom_dizzy';
-        }
-        if (checkMomRedLight(b)) return;
-        updateBattleUI();
-        if (b.hp <= 0) {
-          scheduleBattle(battleVictory, 750);
-        } else {
-          scheduleBattle(enemyTurn, 850);
+          applySwatterHit();
         }
         return;
       }
@@ -4245,6 +4539,7 @@
       if (!b) return;
       const eid = b.enemy.id;
       clearBattleTimers();
+      SFX.stopSnore();
       SFX.win();
       closeModal('battle-overlay');
       state.battle = null;
@@ -4254,6 +4549,7 @@
 
       if (eid === 'adong' || eid === 'mosquito') {
         state.flags.metGian = true;
+        state.flags.adongDefeated = true;
         state.flags.mosquitoDefeated = true;
         state.flags.gotIdolCards = true;
         state.flags.gotPapaya = true;
@@ -4653,6 +4949,7 @@
       closeModal('ending-overlay');
       closeModal('battle-overlay');
       closeModal('mom-attack-overlay');
+      closeModal('adong-hit-overlay');
       closeModal('tablet-overlay');
       closeModal('video-overlay');
       closeModal('bag-overlay');
@@ -5331,14 +5628,14 @@
         if (isMom) {
           dispImgKey = momAsleep ? 'mom_sleep' : 'mom_angry';
         } else if (n.id === 'gian') {
-          dispImgKey = state.flags.mosquitoDefeated ? 'gian_happy' : 'gian';
+          dispImgKey = (state.flags.adongDefeated || state.flags.mosquitoDefeated) ? 'gian_happy' : 'gian';
         } else if (n.id === 'shubi') {
           dispImgKey = state.flags.shubiStage >= 1 ? 'shubi_laugh' : 'shubi';
         } else if (n.id === 'dad' && state.flags.gotBananaHint) {
           dispImgKey = getCollectedCount() >= 5 ? 'dad_wink' : 'dad_serious';
         }
         drawCharacter(n.x, n.y + bob, 22, n.bodyColor, dispImgKey, dispEmoji, dispName, false);
-        if (n.id === 'gian' && !state.flags.mosquitoDefeated) {
+        if (n.id === 'gian' && !(state.flags.adongDefeated || state.flags.mosquitoDefeated)) {
           drawSparkle(n.x + 22, n.y - 22 + bob, 0.5);
         }
         if (isMom && momAsleep) {
