@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>吃飽大作戰 — 第一關 V1.13</title>
+  <title>吃飽大作戰 — 第一關 V1.14</title>
   <style>
     /* ===========================
        全域色票與基礎排版（暖黃漫畫 RPG 風）
@@ -1460,7 +1460,7 @@
       <div class="title-banana">🍌</div>
       <div class="title-row">
         <h1 class="game-title">吃飽大作戰</h1>
-        <span class="version-tag">V1.13</span>
+        <span class="version-tag">V1.14</span>
       </div>
       <span class="stage-badge">第一關：深夜覺醒</span>
       <p class="title-desc">
@@ -1836,6 +1836,7 @@
       muted: false,
       audioFiles: {},
       fileFailed: {},
+      snoreNodes: [],
       ensure() {
         try {
           if (!this.ctx) {
@@ -1848,10 +1849,10 @@
         } catch (_) {}
       },
       tone(freq = 440, dur = 0.1, type = 'sine', gainVal = 0.1, delay = 0) {
-        if (this.muted) return;
+        if (this.muted) return null;
         try {
           this.ensure();
-          if (!this.ctx) return;
+          if (!this.ctx) return null;
           const now = this.ctx.currentTime + Math.max(0, delay);
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
@@ -1868,7 +1869,10 @@
           gain.connect(this.ctx.destination);
           osc.start(now);
           osc.stop(now + safeDur + 0.015);
-        } catch (_) {}
+          return osc;
+        } catch (_) {
+          return null;
+        }
       },
       playFile(key, fallbackFn) {
         if (this.muted) return;
@@ -1888,7 +1892,9 @@
           a.currentTime = 0;
           const p = a.play();
           if (p && typeof p.catch === 'function') {
-            p.catch(() => {
+            p.catch((err) => {
+              // 忽略因主動呼叫 pause() 停止音效所造成的 AbortError，避免誤觸發備援合成音
+              if (err && err.name === 'AbortError') return;
               this.fileFailed[key] = true;
               if (typeof fallbackFn === 'function') fallbackFn();
             });
@@ -1897,6 +1903,21 @@
           this.fileFailed[key] = true;
           if (typeof fallbackFn === 'function') fallbackFn();
         }
+      },
+      stopFile(key) {
+        const a = this.audioFiles[key];
+        if (!a) return;
+        try {
+          a.pause();
+          if (a.readyState >= 1) a.currentTime = 0;
+        } catch (_) {}
+      },
+      stopSnoreNodes() {
+        this.snoreNodes.forEach((osc) => {
+          try { osc.stop(); } catch (_) {}
+          try { osc.disconnect(); } catch (_) {}
+        });
+        this.snoreNodes = [];
       },
     };
 
@@ -1946,11 +1967,19 @@
       },
       snore() {
         SafeAudio.playFile('momSnore', () => {
-          SafeAudio.tone(92, 0.36, 'sawtooth', 0.08, 0);
-          SafeAudio.tone(76, 0.42, 'triangle', 0.1, 0.18);
-          SafeAudio.tone(128, 0.24, 'sawtooth', 0.05, 0.68);
-          SafeAudio.tone(105, 0.22, 'triangle', 0.06, 0.85);
+          SafeAudio.stopSnoreNodes();
+          const nodes = [
+            SafeAudio.tone(92, 0.36, 'sawtooth', 0.08, 0),
+            SafeAudio.tone(76, 0.42, 'triangle', 0.1, 0.18),
+            SafeAudio.tone(128, 0.24, 'sawtooth', 0.05, 0.68),
+            SafeAudio.tone(105, 0.22, 'triangle', 0.06, 0.85),
+          ];
+          SafeAudio.snoreNodes = nodes.filter(Boolean);
         });
+      },
+      stopSnore() {
+        SafeAudio.stopFile('momSnore');
+        SafeAudio.stopSnoreNodes();
       },
       growl() {
         SafeAudio.playFile('growl', () => {
@@ -2195,8 +2224,8 @@
       idolCards: { name: '偶像卡片', emoji: '🃏', desc: '幫助查理安打敗三斑家蚊獲得，之後關卡能賣錢！', consumable: false },
       papaya: { name: '木瓜', emoji: '🍈', desc: '對付最後一關魔王關卡才能使用！', consumable: false },
       swatter: { name: '電蚊拍', emoji: '🏸', desc: '劈啪作響的居家網拍（可重複使用）', consumable: true, reusable: true },
-      bottle: { name: '寶特瓶', emoji: '🧴', desc: '阿東最喜歡的回收物', consumable: true },
-      can: { name: '鐵鋁罐', emoji: '🥫', desc: '阿東最喜歡的回收物', consumable: true },
+      bottle: { name: '寶特瓶', emoji: '🧴', desc: '阿東最喜歡的回收物（可重複使用）', consumable: true, reusable: true },
+      can: { name: '鐵鋁罐', emoji: '🥫', desc: '阿東最喜歡的回收物（可重複使用）', consumable: true, reusable: true },
       boba: { name: '珍珠奶茶', emoji: '🧋', desc: '恢復 45% 飽足感與 40% 活力值', consumable: true, healHp: 45, healSp: 20 },
       onigiri: { name: '吃剩的御飯糰', emoji: '🍙', desc: '恢復 35% 飽足感', consumable: true, healHp: 35 },
       earplugs: { name: '噪音耳塞', emoji: '🎧', desc: '恢復 40% 活力值並提升防禦', consumable: true, healSp: 20 },
@@ -3320,9 +3349,9 @@
       if (moveEl) moveEl.textContent = moveName || '媽媽暴走中！';
       if (timerEl) timerEl.textContent = '4.0s';
       if (barEl) barEl.style.width = '100%';
-
-      // 暫停背景戰鬥音樂，讓攻擊影片聲音清楚播放
+      // 暫停背景戰鬥音樂與媽媽打呼聲，讓攻擊影片聲音清楚播放
       BGM.pause();
+      SFX.stopSnore();
 
       if (v && ph) {
         v.style.display = 'none';
@@ -3554,14 +3583,16 @@
         redLightActive: false,
         redLightCount: 3,
         recycleHitCount: 0,
+        usedRecycleItems: {}, // 記錄本場戰鬥已對阿東使用過的回收道具（同一種僅第一次 50%）
       };
       if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.remove('show');
       if (byId('battle-cmds')) byId('battle-cmds').style.display = 'grid';
 
       BGM.play('battle', true);
 
-      if (enemyId === 'mom_sleep1' || enemyId === 'mom_sleep2') {
-        SFX.snore();
+      // 媽媽戰鬥／攻擊模式下，立即停止媽媽打呼聲音（mom_snore.mp3）
+      if (isMomBattleId(enemyId)) {
+        SFX.stopSnore();
       }
       toggleBattleSub(null);
       updateBattleUI();
@@ -3602,6 +3633,7 @@
       if (!b) return;
       clearBattleTimers();
       BGM.stop();
+      SFX.stopSnore();
       b.busy = true;
       b.defeated = true;
       b.defeatReason = reason || b.enemy.id;
@@ -3786,6 +3818,7 @@
 
     function triggerMomRedLight(b) {
       clearBattleTimers();
+      SFX.stopSnore();
       b.redLightTriggered = true;
       b.redLightActive = true;
       b.invincible = true;
@@ -4041,17 +4074,31 @@
 
       if (key === 'bottle' || key === 'can') {
         if (b.enemy.id === 'adong') {
-          const dmg = Math.round(b.enemy.maxHp * 0.5);
-          b.hp = Math.max(0, b.hp - dmg);
-          b.recycleHitCount = (b.recycleHitCount || 0) + 1;
-          b.heroPortrait = 'monkey_happy';
-          b.enemyPortrait = 'gian_happy';
-          SFX.item();
-          haptic(30);
-          triggerShake('battle-enemy-avatar');
-          byId('battle-log').textContent = b.recycleHitCount === 1
-            ? `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「還有嗎? 快一點喔!!」`
-            : `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「對嘛! 這樣才是乖孫~~」`;
+          if (!b.usedRecycleItems) b.usedRecycleItems = {};
+          const alreadyUsed = Boolean(b.usedRecycleItems[key]);
+          if (!alreadyUsed) {
+            b.usedRecycleItems[key] = true;
+            const dmg = Math.round(b.enemy.maxHp * 0.5);
+            b.hp = Math.max(0, b.hp - dmg);
+            b.recycleHitCount = (b.recycleHitCount || 0) + 1;
+            b.heroPortrait = 'monkey_happy';
+            b.enemyPortrait = 'gian_happy';
+            SFX.item();
+            haptic(30);
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = b.recycleHitCount === 1
+              ? `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「還有嗎? 快一點喔!!」`
+              : `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「對嘛! 這樣才是乖孫~~」`;
+          } else {
+            const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+            b.hp = Math.max(0, b.hp - dmg);
+            b.heroPortrait = 'monkey_silly';
+            b.enemyPortrait = 'gian';
+            SFX.hit();
+            haptic(16);
+            triggerShake('battle-enemy-avatar');
+            byId('battle-log').textContent = `重複丟出「${d.emoji} ${d.name}」沒有作用了！阿東：「這你給過啦！」（只造成 1% 傷害）`;
+          }
           updateBattleUI();
           if (b.hp <= 0) {
             scheduleBattle(battleVictory, 950);
@@ -4599,6 +4646,7 @@
     function restartGame() {
       SFX.click();
       BGM.stop();
+      SFX.stopSnore();
       clearDanceTimer();
       clearBattleTimers();
       closeModal('restart-overlay');
