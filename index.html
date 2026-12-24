@@ -1,0 +1,5371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>吃飽大作戰 — 第一關 V1.13</title>
+  <style>
+    /* ===========================
+       全域色票與基礎排版（暖黃漫畫 RPG 風）
+       =========================== */
+    :root {
+      --ink: #231f20;
+      --paper: #fffdf5;
+      --cream: #fff9db;
+      --banana: #ffe066;
+      --banana-deep: #fab005;
+      --orange: #ff922b;
+      --red: #ff6b6b;
+      --blue: #339af0;
+      --green: #51cf66;
+      --purple: #845ef7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b2234;
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* 全畫面跟隨鏡頭畫布 */
+    #game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      background: #1b2234;
+      transition: filter 0.14s ease;
+    }
+
+    /* 關燈彩蛋：僅讓地圖畫面變暗灰色，狀態列維持原色清晰 */
+    #game-canvas.lights-off {
+      filter: grayscale(0.9) brightness(0.82);
+    }
+
+    /* 錯誤防呆提示條 */
+    #error-banner {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      max-width: 92vw;
+      padding: 8px 12px;
+      background: #ffe3e3;
+      color: #c92a2a;
+      border: 2.5px solid #c92a2a;
+      border-radius: 14px;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+      font-size: 12px;
+      font-weight: 900;
+    }
+    #error-banner.show {
+      display: flex;
+    }
+
+    /* 輕量浮動訊息條（位於狀態列與道具條下方，不遮擋主角） */
+    #toast {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 102px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 95;
+      max-width: 88vw;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(35, 31, 32, 0.94);
+      color: var(--banana);
+      border: 2.5px solid var(--banana);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.35;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ===========================
+       頂部精簡浮動狀態列與道具追蹤條
+       =========================== */
+    #top-ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding:
+        max(8px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        0
+        max(10px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    .hud-bar {
+      pointer-events: auto;
+      background: rgba(255, 253, 245, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 0 3px 0 var(--ink);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* 飽足感與活力值上下堆疊放在同一列 */
+    .hud-meters {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .meter-label {
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+      min-width: 64px;
+      text-align: left;
+      line-height: 1.1;
+    }
+
+    .bar-wrap {
+      flex: 1;
+      min-width: 44px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      background: #e9ecef;
+      overflow: hidden;
+    }
+
+    .meter-pct {
+      min-width: 34px;
+      text-align: right;
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.2s ease;
+    }
+    .bar-hp {
+      background: linear-gradient(90deg, #ff8787, #fa5252);
+    }
+    .bar-sp {
+      background: linear-gradient(90deg, #74c0fc, #228be6);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .hud-actions .mini-btn {
+      min-height: 40px;
+      padding: 4px 10px;
+    }
+
+    /* 香蕉幣數值顯示框 */
+    .coin-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 58px;
+      height: 40px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: linear-gradient(135deg, #fff9db, #ffe066);
+      box-shadow: 0 2px 0 var(--ink);
+      line-height: 1.1;
+      flex-shrink: 0;
+    }
+    .coin-label {
+      font-size: 9px;
+      font-weight: 900;
+      color: #5c3d00;
+      white-space: nowrap;
+    }
+    .coin-val {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .mini-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 5px 8px;
+      min-height: 30px;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 2px 0 var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .mini-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    /* 5 種收集道具追蹤條 */
+    .tracker-bar {
+      pointer-events: auto;
+      margin-top: 5px;
+      background: rgba(255, 253, 245, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: 0 3px 0 var(--ink);
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tracker-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tracker-count {
+      background: var(--ink);
+      color: var(--banana);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .tracker-list {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .track-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1.5px solid #adb5bd;
+      background: #f1f3f5;
+      color: #868e96;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+      filter: grayscale(1);
+      opacity: 0.72;
+      transition: all 0.2s ease;
+    }
+    .track-chip.got {
+      border-color: var(--ink);
+      background: linear-gradient(135deg, #fff3bf, #ffe066);
+      color: var(--ink);
+      filter: none;
+      opacity: 1;
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    /* 手機窄螢幕自動收合按鈕文字與微調條列寬度，確保單列整齊不換行 */
+    @media (max-width: 560px) {
+      .btn-lbl {
+        display: none;
+      }
+      .meter-label {
+        font-size: 10px;
+        min-width: 56px;
+      }
+      .meter-pct {
+        font-size: 10px;
+        min-width: 30px;
+      }
+      .bar-wrap {
+        min-width: 40px;
+        height: 9px;
+      }
+      .coin-pill {
+        min-width: 52px;
+        height: 36px;
+        padding: 2px 6px;
+      }
+      .coin-label {
+        font-size: 8.5px;
+      }
+      .coin-val {
+        font-size: 13px;
+      }
+      .hud-actions .mini-btn {
+        min-height: 36px;
+        padding: 4px 8px;
+        font-size: 14px;
+      }
+      .mini-btn {
+        padding: 4px 7px;
+        font-size: 13px;
+      }
+    }
+
+    /* ===========================
+       底部浮動觸控方向鍵與互動按鈕
+       =========================== */
+    #bottom-ui {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding:
+        0
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    #dpad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(3, 54px);
+      gap: 4px;
+      touch-action: none;
+      opacity: 0.92;
+    }
+
+    #dpad-up { grid-column: 2; grid-row: 1; }
+    #dpad-left { grid-column: 1; grid-row: 2; }
+    #dpad-right { grid-column: 3; grid-row: 2; }
+    #dpad-down { grid-column: 2; grid-row: 3; }
+
+    .dpad-btn {
+      background: rgba(255, 253, 245, 0.9);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 0 3px 0 var(--ink);
+      color: var(--ink);
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      padding: 0;
+    }
+    .dpad-btn.active {
+      background: var(--banana);
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .interact-wrap {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    #near-label {
+      display: none;
+      background: rgba(35, 31, 32, 0.92);
+      color: var(--banana);
+      border: 2px solid var(--banana);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+    #near-label.show {
+      display: inline-block;
+    }
+
+    #interact-btn {
+      min-width: 116px;
+      min-height: 64px;
+      padding: 14px 20px;
+      border-radius: 22px;
+      border: 3.5px solid var(--ink);
+      background: linear-gradient(180deg, #ffe066, #fcc419);
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 5px 0 var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+      opacity: 0.94;
+    }
+    #interact-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+    #interact-btn.pulse {
+      animation: btnPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    @media (max-height: 480px) {
+      #dpad {
+        grid-template-columns: repeat(3, 44px);
+        grid-template-rows: repeat(3, 44px);
+      }
+      #interact-btn {
+        min-width: 100px;
+        min-height: 52px;
+        padding: 10px 14px;
+        font-size: 16px;
+      }
+    }
+
+    /* ===========================
+       通用彈跳視窗與按鈕
+       =========================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      background: rgba(20, 26, 40, 0.68);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 40;
+    }
+    .overlay.show {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--paper);
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 0 8px 0 var(--ink);
+      padding: 20px 18px;
+      text-align: center;
+    }
+
+    .big-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 16px;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ffe066, #fab005);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .big-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+    .big-btn.secondary {
+      background: #f1f3f5;
+      color: var(--ink);
+    }
+    .big-btn.danger {
+      background: linear-gradient(180deg, #ff8787, #fa5252);
+      color: #fff;
+    }
+    .big-btn.success {
+      background: linear-gradient(180deg, #8ce99a, #40c057);
+      color: #fff;
+    }
+    .big-btn.primary {
+      background: linear-gradient(180deg, #ffd43b, #ff922b);
+      color: var(--ink);
+    }
+    .big-btn:disabled {
+      opacity: 0.55;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    /* 標題畫面 */
+    #title-overlay {
+      z-index: 60;
+      background: linear-gradient(160deg, #fff3bf 0%, #ffd43b 48%, #ff922b 100%);
+    }
+    .title-banana {
+      font-size: 56px;
+      line-height: 1.1;
+      animation: floatBanana 2s ease-in-out infinite;
+    }
+    .game-title {
+      margin: 6px 0 8px;
+      font-size: clamp(26px, 7vw, 34px);
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-shadow: 2.5px 2.5px 0 var(--banana);
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 6px 0 8px;
+    }
+    .title-row .game-title {
+      margin: 0;
+    }
+    .version-tag {
+      display: inline-block;
+      background: #fff;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 2px 0 var(--ink);
+      line-height: 1.25;
+      transform: translateY(-1px);
+    }
+    .stage-badge {
+      display: inline-block;
+      background: var(--ink);
+      color: var(--banana);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 900;
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+    }
+    .title-desc {
+      margin: 0 0 18px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.65;
+      color: #343a40;
+      background: var(--cream);
+      border: 2.5px dashed #f08c00;
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    /* ===========================
+       劇情對話框（靠下呈現，方便單手點按）
+       =========================== */
+    #dialogue-overlay {
+      align-items: flex-end;
+      background: rgba(20, 26, 40, 0.36);
+      z-index: 50;
+    }
+    #dialogue-overlay.lights-off-dlg {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .dlg-box {
+      width: 100%;
+      max-width: 540px;
+      background: var(--paper);
+      border: 4px solid var(--ink);
+      border-radius: 24px;
+      box-shadow: 0 7px 0 var(--ink);
+      padding: 14px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .dlg-main {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .portrait-frame {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+      border-radius: 18px;
+      border: 3px solid var(--ink);
+      background: linear-gradient(135deg, #fff9db, #ffe066);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      overflow: hidden;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    .portrait-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .dlg-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .dlg-speaker {
+      display: inline-block;
+      background: var(--ink);
+      color: var(--banana);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+    .dlg-text {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.55;
+      color: var(--ink);
+      min-height: 44px;
+      word-break: break-word;
+    }
+    .dlg-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .dlg-hint {
+      text-align: right;
+      font-size: 11px;
+      font-weight: 900;
+      color: #868e96;
+      margin-top: 8px;
+    }
+
+    /* ===========================
+       回合制搞笑戰鬥視窗
+       =========================== */
+    #battle-overlay {
+      z-index: 55;
+    }
+    .battle-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fff9db 0%, #fffdf5 100%);
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 0 8px 0 var(--ink);
+      padding: 14px;
+    }
+    .battle-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #fff3bf;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .battle-unit {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .battle-unit.enemy {
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+    .battle-avatar {
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      border-radius: 16px;
+      border: 3px solid var(--ink);
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      overflow: hidden;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    .battle-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .battle-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .battle-name {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+    .battle-unit.enemy .battle-name {
+      flex-direction: row-reverse;
+    }
+    .hp-track {
+      height: 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #e9ecef;
+      overflow: hidden;
+    }
+    .hp-inner {
+      height: 100%;
+      width: 100%;
+      transition: width 0.25s ease;
+    }
+    .hp-enemy {
+      background: linear-gradient(90deg, #ffa94d, #f03e3e);
+    }
+    .hp-hero {
+      background: linear-gradient(90deg, #8ce99a, #37b24d);
+    }
+    .battle-warn {
+      display: none;
+      background: #ffe3e3;
+      color: #c92a2a;
+      border: 2px solid #c92a2a;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      text-align: center;
+    }
+    .battle-warn.show {
+      display: block;
+    }
+    .battle-warn.critical {
+      background: #c92a2a;
+      color: #fff3bf;
+      border: 3px solid #ffe066;
+      font-size: 14px;
+      padding: 8px 10px;
+      box-shadow: 0 3px 0 var(--ink);
+      animation: urgentPulse 0.45s ease-in-out infinite alternate;
+    }
+    .urgent-pulse {
+      animation: urgentPulse 0.45s ease-in-out infinite alternate !important;
+      border-color: #c92a2a !important;
+      box-shadow: 0 0 0 3px #ffe066, 0 3px 0 var(--ink) !important;
+    }
+    @keyframes urgentPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+    .battle-log {
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 9px 11px;
+      min-height: 48px;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+    .battle-cmds {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .cmd-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 8px 10px;
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .cmd-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+    .cmd-btn:disabled {
+      opacity: 0.55;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: 0 1px 0 var(--ink);
+    }
+    .battle-cmds .cmd-btn.primary {
+      grid-column: 1 / -1;
+      background: linear-gradient(180deg, #ffe066, #fab005);
+      font-size: 16px;
+    }
+    .cmd-btn.skill {
+      background: linear-gradient(180deg, #d0ebff, #74c0fc);
+    }
+    .cmd-btn.item {
+      background: linear-gradient(180deg, #d3f9d8, #8ce99a);
+    }
+    .cmd-btn.guard {
+      background: linear-gradient(180deg, #e5dbff, #b197fc);
+    }
+    .cmd-btn.flee {
+      background: #f1f3f5;
+    }
+    .sub-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px;
+    }
+    .sub-panel.show {
+      display: flex;
+    }
+
+    /* 戰敗後顯示的「離開」按鈕區 */
+    .leave-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .leave-wrap.show {
+      display: flex;
+    }
+
+    /* ===========================
+       媽媽攻擊 4 秒影片視窗（直式 3:4 顯示）
+       =========================== */
+    #mom-attack-overlay {
+      z-index: 58;
+      background: rgba(15, 18, 28, 0.82);
+    }
+    .mom-attack-box {
+      width: 100%;
+      max-width: 340px;
+      max-height: 92dvh;
+      background: #fff5f5;
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 0 8px 0 var(--ink);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mom-attack-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #c92a2a;
+    }
+    .mom-attack-timer {
+      background: #c92a2a;
+      color: #ffe066;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 13px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .mom-attack-frame {
+      position: relative;
+      width: min(100%, 300px, calc(66dvh * 0.75));
+      aspect-ratio: 3 / 4;
+      margin: 0 auto;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mom-attack-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+    .mom-attack-placeholder {
+      width: 100%;
+      height: 100%;
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      background: linear-gradient(135deg, #c92a2a, #e8590c 60%, #f08c00);
+    }
+    .mom-attack-emojis {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 46px;
+      animation: danceBounce 0.35s ease-in-out infinite alternate;
+    }
+    .mom-attack-bar-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #ffe3e3;
+      overflow: hidden;
+    }
+    .mom-attack-bar {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #ff8787, #c92a2a);
+      transition: width 0.08s linear;
+    }
+
+    /* ===========================
+       背包與清單卡片
+       =========================== */
+    .close-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .list-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 8px 0 14px;
+      text-align: left;
+      max-height: 52dvh;
+      overflow-y: auto;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      background: var(--cream);
+    }
+    .item-name {
+      font-size: 14px;
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+    .item-desc {
+      font-size: 11px;
+      font-weight: 700;
+      color: #495057;
+      line-height: 1.35;
+    }
+
+    /* ===========================
+       搞笑舞影片視窗
+       =========================== */
+    .video-frame {
+      margin: 12px 0;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      overflow: hidden;
+      background: #212529;
+      color: #fff;
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-frame video {
+      width: 100%;
+      max-height: 45dvh;
+      display: block;
+      background: #000;
+    }
+    .dance-placeholder {
+      width: 100%;
+      padding: 28px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: linear-gradient(135deg, #5f3dc4, #f06595);
+    }
+    .dance-dancers {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 42px;
+      animation: danceBounce 0.65s ease-in-out infinite alternate;
+    }
+
+    /* ===========================
+       被窩平板介面
+       =========================== */
+    .tablet-bezel {
+      width: 100%;
+      max-width: 440px;
+      background: #1f2430;
+      border: 5px solid #495057;
+      border-radius: 28px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tablet-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #dee2e6;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 0 6px;
+    }
+    .tablet-screen {
+      min-height: 310px;
+      max-height: 62dvh;
+      overflow-y: auto;
+      border-radius: 18px;
+      background: linear-gradient(160deg, #2b3556, #1b2234);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: auto 0;
+    }
+    .app-icon-btn {
+      background: transparent;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 6px 0;
+      touch-action: manipulation;
+    }
+    .app-tile {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      border: 3px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .tile-xhs {
+      background: linear-gradient(135deg, #ff2442, #c92a2a);
+      font-size: 15px;
+    }
+    .tile-tt {
+      background: linear-gradient(135deg, #111, #343a40);
+      font-size: 32px;
+      text-shadow: 2px 0 0 #00f2ea, -2px 0 0 #ff0050;
+    }
+    .tile-yt {
+      background: linear-gradient(135deg, #ff0000, #c92a2a);
+      font-size: 28px;
+    }
+    .app-label {
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .stamp-box {
+      margin: auto 0;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      padding: 16px 14px;
+      text-align: center;
+      color: var(--ink);
+    }
+    .red-stamp {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 6px 12px;
+      border: 3px solid #c92a2a;
+      color: #c92a2a;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 900;
+      transform: rotate(-4deg);
+      background: #fff5f5;
+    }
+    .black-stamp {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 6px 12px;
+      border: 3px solid var(--ink);
+      color: var(--ink);
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 900;
+      transform: rotate(3deg);
+      background: #e9ecef;
+    }
+    .drama-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .drama-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 8px 10px;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      background: #fffdf5;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 900;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .drama-badge {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      background: #fa5252;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 6px;
+    }
+    .drama-emoji {
+      font-size: 28px;
+      line-height: 1.2;
+    }
+    .yt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .yt-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      background: #fff;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .yt-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+    .app-tile-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .app-status-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .app-status-badge.lock {
+      background: #495057;
+      color: #fff;
+    }
+    .app-status-badge.done {
+      background: #40c057;
+      color: #fff;
+    }
+    .app-icon-btn.locked .app-tile {
+      filter: grayscale(0.75);
+      opacity: 0.65;
+    }
+    .yt-item.locked {
+      background: #e9ecef;
+      color: #6c757d;
+      opacity: 0.78;
+    }
+    .quiz-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    .quiz-choice {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 3px 0 var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .quiz-choice.selected {
+      background: linear-gradient(135deg, #fff3bf, #ffe066);
+      border-color: #e67700;
+      transform: translateY(1px);
+      box-shadow: 0 2px 0 #e67700;
+    }
+
+    .achievement-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2.5px solid var(--ink);
+      background: linear-gradient(135deg, #ffe066, #ffa94d);
+      font-size: 13px;
+      font-weight: 900;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    /* ===========================
+       動畫效果
+       =========================== */
+    @keyframes floatBanana {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      50% { transform: translateY(-8px) rotate(6deg); }
+    }
+    @keyframes btnPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+    @keyframes danceBounce {
+      from { transform: translateY(0) rotate(-8deg); }
+      to { transform: translateY(-10px) rotate(8deg); }
+    }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .shake {
+      animation: shakeAnim 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- 隱藏式背景／戰鬥音樂播放器容器（支援 .mp3 與 .mp4 影片當音軌） -->
+  <div id="bgm-host" style="position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;" aria-hidden="true"></div>
+
+  <div id="app">
+    <!-- 全畫面跟隨鏡頭地圖畫布 -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 錯誤防呆提示條 -->
+    <div id="error-banner" role="alert">
+      <span id="error-text">發生錯誤</span>
+      <button class="mini-btn" style="padding:2px 6px;min-height:24px;" onclick="hideErrorBanner()">✕</button>
+    </div>
+
+    <!-- 輕量浮動提示訊息 -->
+    <div id="toast"></div>
+
+    <!-- 頂部精簡浮動狀態列 + 5 種收集道具條 -->
+    <div id="top-ui">
+      <div class="hud-bar">
+        <div class="hud-meters">
+          <div class="meter-row">
+            <span class="meter-label">🍖 飽足感</span>
+            <div class="bar-wrap"><div id="hp-bar" class="bar-fill bar-hp"></div></div>
+            <span id="hp-text" class="meter-pct">100%</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">✨ 活力值</span>
+            <div class="bar-wrap"><div id="sp-bar" class="bar-fill bar-sp"></div></div>
+            <span id="sp-text" class="meter-pct">100%</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <div class="coin-pill" aria-label="香蕉幣">
+            <span class="coin-label">🍌 香蕉幣</span>
+            <span id="coin-text" class="coin-val">20</span>
+          </div>
+          <button class="mini-btn" onclick="openBag()" aria-label="背包">🎒 <span class="btn-lbl">背包</span></button>
+        </div>
+      </div>
+
+      <div class="tracker-bar" aria-label="收集進度">
+        <span id="tracker-count" class="tracker-count">0/5</span>
+        <div class="tracker-list">
+          <span id="chip-watermelon" class="track-chip">🍉 西瓜</span>
+          <span id="chip-penguin" class="track-chip">🐧 企鵝玩偶</span>
+          <span id="chip-squishy" class="track-chip">🐾 捏捏樂</span>
+          <span id="chip-homework" class="track-chip">📝 作業</span>
+          <span id="chip-idolCards" class="track-chip">🃏 偶像卡片</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部浮動觸控方向鍵與互動按鈕 -->
+    <div id="bottom-ui">
+      <div id="dpad" aria-label="方向鍵">
+        <button id="dpad-up" class="dpad-btn" data-dir="up" type="button" aria-label="向上">▲</button>
+        <button id="dpad-left" class="dpad-btn" data-dir="left" type="button" aria-label="向左">◀</button>
+        <button id="dpad-right" class="dpad-btn" data-dir="right" type="button" aria-label="向右">▶</button>
+        <button id="dpad-down" class="dpad-btn" data-dir="down" type="button" aria-label="向下">▼</button>
+      </div>
+      <div class="interact-wrap">
+        <div id="near-label"></div>
+        <button id="interact-btn" type="button" onclick="triggerInteract()">💬 互動</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 標題畫面 -->
+  <div id="title-overlay" class="overlay show">
+    <div class="card">
+      <div class="title-banana">🍌</div>
+      <div class="title-row">
+        <h1 class="game-title">吃飽大作戰</h1>
+        <span class="version-tag">V1.13</span>
+      </div>
+      <span class="stage-badge">第一關：深夜覺醒</span>
+      <p class="title-desc">
+        吃不飽的猴子 <strong>肉猴醬</strong> 把家裡食物搜刮一空，結果被媽媽破口大罵！<br />
+        肚子餓的她，決定展開冒險找尋能吃飽的食物！
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="big-btn" onclick="startGame()">🚀 開始冒險</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 劇情對話框 -->
+  <div id="dialogue-overlay" class="overlay" onclick="onDialogueBackdropTap(event)">
+    <div class="dlg-box" onclick="onDialogueBoxTap(event)">
+      <div class="dlg-main">
+        <div id="dlg-portrait" class="portrait-frame">🐵</div>
+        <div class="dlg-body">
+          <div id="dlg-speaker" class="dlg-speaker">肉猴醬</div>
+          <div id="dlg-text" class="dlg-text"></div>
+        </div>
+      </div>
+      <div id="dlg-choices" class="dlg-choices"></div>
+      <div id="dlg-hint" class="dlg-hint">輕點對話繼續 ▼</div>
+    </div>
+  </div>
+
+  <!-- 回合制搞笑戰鬥視窗 -->
+  <div id="battle-overlay" class="overlay">
+    <div class="battle-card">
+      <div class="battle-stage">
+        <div class="battle-unit enemy">
+          <div id="battle-enemy-avatar" class="battle-avatar">🦟</div>
+          <div class="battle-info">
+            <div class="battle-name">
+              <span id="battle-enemy-name">三斑家蚊</span>
+              <span id="battle-enemy-hp-text">100%</span>
+            </div>
+            <div class="hp-track"><div id="battle-enemy-hp" class="hp-inner hp-enemy"></div></div>
+          </div>
+        </div>
+
+        <div id="battle-warn" class="battle-warn"></div>
+
+        <div class="battle-unit">
+          <div id="battle-hero-avatar" class="battle-avatar">🐵</div>
+          <div class="battle-info">
+            <div class="battle-name">
+              <span>肉猴醬</span>
+              <span id="battle-hero-hp-text">100%</span>
+            </div>
+            <div class="hp-track"><div id="battle-hero-hp" class="hp-inner hp-hero"></div></div>
+            <div style="font-size:11px;font-weight:900;color:#1971c2;margin-top:3px;">
+              ✨ 活力值：<span id="battle-hero-sp-text">100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="battle-log" class="battle-log">戰鬥開始！</div>
+
+      <div id="battle-cmds" class="battle-cmds">
+        <button class="cmd-btn primary" onclick="battleAct('attack')">🤪 裝傻</button>
+        <button class="cmd-btn skill" onclick="toggleBattleSub('skill')">✨ 絕技</button>
+        <button class="cmd-btn item" onclick="toggleBattleSub('item')">🎒 道具</button>
+        <button class="cmd-btn guard" onclick="battleAct('guard')">🛡️ 防禦</button>
+        <button class="cmd-btn flee" onclick="battleAct('flee')">🏃 逃跑</button>
+      </div>
+
+      <div id="battle-sub-skill" class="sub-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">選擇絕技</strong>
+          <button class="mini-btn" onclick="toggleBattleSub(null)">返回</button>
+        </div>
+        <button class="cmd-btn skill" onclick="battleSkill('eyes')">🥺 無辜大眼（活力 20%｜暈眩+降攻）</button>
+        <button class="cmd-btn skill" onclick="battleSkill('cuddle')">💖 瘋狂撒嬌（活力 24%｜補飽足+傷害）</button>
+        <button id="skill-btn-shubi" class="cmd-btn skill" onclick="battleSkill('shubi')">🐭 鼠逼捨身相助（活力 30%｜減傷護盾+吐槽）</button>
+      </div>
+
+      <div id="battle-sub-item" class="sub-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">選擇道具</strong>
+          <button class="mini-btn" onclick="toggleBattleSub(null)">返回</button>
+        </div>
+        <div id="battle-item-list" class="list-grid" style="margin:2px 0;"></div>
+      </div>
+
+      <!-- 戰鬥失敗／被秒殺後顯示，點擊後回沙發初始點（飽足感與活力值變為 60%） -->
+      <div id="battle-leave-wrap" class="leave-wrap">
+        <button id="battle-leave-btn" class="big-btn primary" type="button" onclick="leaveBattleAfterDefeat()">離開</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 媽媽攻擊 4 秒影片視窗（直式 3:4 顯示） -->
+  <div id="mom-attack-overlay" class="overlay">
+    <div class="mom-attack-box">
+      <div class="mom-attack-header">
+        <span id="mom-attack-title">😡 媽媽發動攻擊！</span>
+        <span id="mom-attack-timer" class="mom-attack-timer">4.0s</span>
+      </div>
+      <div class="mom-attack-frame">
+        <video id="mom-attack-video-el" playsinline webkit-playsinline preload="auto" style="display:none;"></video>
+        <div id="mom-attack-placeholder" class="mom-attack-placeholder">
+          <div class="mom-attack-emojis"><span>😡</span><span>🔥</span><span>🩴</span></div>
+          <div id="mom-attack-move-text" style="font-size:15px;font-weight:900;">媽媽暴走中！</div>
+          <div style="font-size:12px;opacity:0.9;">放入 assets/mom_attack.mp4 後即可自動播放 4 秒影片</div>
+        </div>
+      </div>
+      <div class="mom-attack-bar-wrap">
+        <div id="mom-attack-bar" class="mom-attack-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搞笑舞影片視窗 -->
+  <div id="video-overlay" class="overlay">
+    <div class="card">
+      <h3 style="margin:0 0 4px;font-size:20px;font-weight:900;">💃 鼠逼的搞笑舞時間！</h3>
+      <p style="margin:0;font-size:12px;font-weight:700;color:#5c6370;">跳滿 5 秒後即可點擊「跳完了！」繼續劇情</p>
+      <div class="video-frame">
+        <video id="dance-video-el" controls playsinline webkit-playsinline preload="metadata" style="display:none;"></video>
+        <div id="dance-placeholder" class="dance-placeholder">
+          <div class="dance-dancers"><span>🐭</span><span>🎶</span><span>🐵</span></div>
+          <div style="font-size:15px;font-weight:900;">（左右搖擺～抖腳～比 YA！）</div>
+          <div style="font-size:12px;opacity:0.85;">放入 assets/dance.mp4 後即可自動播放</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="dance-done-btn" class="big-btn success" onclick="finishDanceVideo()">✅ 跳完了！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 被窩平板介面 -->
+  <div id="tablet-overlay" class="overlay">
+    <div class="tablet-bezel">
+      <div class="tablet-topbar">
+        <span>🌙 被窩偷滑模式</span>
+        <span>23:58 ｜ 🔋 87%</span>
+      </div>
+      <div id="tablet-screen" class="tablet-screen"></div>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button class="mini-btn" style="padding:6px 16px;" onclick="renderTabletHome()">🏠 桌面</button>
+        <button class="mini-btn" style="padding:6px 16px;" onclick="closeTablet()">😴 蓋上棉被</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 背包視窗 -->
+  <div id="bag-overlay" class="overlay">
+    <div class="card">
+      <div class="close-row">
+        <h3 style="margin:0;font-size:20px;font-weight:900;">🎒 肉猴醬的背包</h3>
+        <button class="mini-btn" onclick="closeModal('bag-overlay')">✕</button>
+      </div>
+      <div id="bag-list" class="list-grid"></div>
+      <button class="big-btn secondary" onclick="closeModal('bag-overlay')">關閉背包</button>
+    </div>
+  </div>
+
+  <!-- 重新開始確認視窗（取代 confirm()） -->
+  <div id="restart-overlay" class="overlay">
+    <div class="card" style="max-width:340px;">
+      <h3 style="margin:0 0 8px;font-size:20px;font-weight:900;">要重新開始第一關嗎？</h3>
+      <p style="margin:0 0 14px;font-size:13px;font-weight:700;color:#5c6370;">
+        目前的道具進度、對話與戰鬥狀態將會重置。
+      </p>
+      <div style="display:flex;gap:10px;">
+        <button class="big-btn secondary" onclick="closeModal('restart-overlay')">取消</button>
+        <button class="big-btn danger" onclick="restartGame()">確定重來</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第一關過關畫面 -->
+  <div id="ending-overlay" class="overlay">
+    <div class="card">
+      <div style="font-size:56px;">🏆🍌✨</div>
+      <h2 style="margin:6px 0 8px;font-size:24px;font-weight:900;">恭喜通過第一關！</h2>
+      <p style="margin:6px 0 8px;font-size:14px;font-weight:700;line-height:1.75;">
+        得到傳說美食線索<br />
+        <strong style="display:block;font-size:clamp(11px, 3.4vw, 14px);white-space:nowrap;">「黃金香蕉：吃一根就能飽一個禮拜！」</strong>
+        <strong style="display:block;margin-top:6px;color:#c92a2a;font-size:clamp(13px, 3.8vw, 15px);white-space:nowrap;">🚀 前往第二關…（敬請期待！）</strong>
+      </p>
+      <div id="ending-stats" style="font-size:13px;font-weight:800;margin:8px 0;color:#495057;"></div>
+      <div id="ending-ach"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <button class="big-btn" onclick="restartGame()">🔄 再玩一次第一關</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // =====================================================
+    // 素材路徑設定表（方案 1：assets/ 資料夾）
+    // 把檔案放到 index.html 同層的 assets/ 資料夾即可自動顯示；
+    // 背景音樂與戰鬥音樂皆同時相容 .mp3 音檔與 .mp4 影片檔（會自動偵測）。
+    // =====================================================
+    const ASSETS = {
+      images: {
+        monkey: 'assets/monkey.png',               // 主角：肉猴醬（平時）
+        monkey_happy: 'assets/monkey_happy.png',   // 肉猴醬：開心／星星眼
+        monkey_scared: 'assets/monkey_scared.png', // 肉猴醬：驚恐／飆淚
+        monkey_silly: 'assets/monkey_silly.png',   // 肉猴醬：裝傻／無辜撒嬌
+        monkey_sneaky: 'assets/monkey_sneaky.png', // 肉猴醬：賊笑／得意
+        monkey_tired: 'assets/monkey_tired.png',   // 肉猴醬：疲累／想睡
+        gian: 'assets/gian.png',                   // 查理安（委屈紅包）
+        gian_happy: 'assets/gian_happy.png',       // 查理安：喜極而泣
+        shubi: 'assets/shubi.png',                 // 鼠逼（臭臉）
+        shubi_hero: 'assets/shubi_hero.png',       // 鼠逼：熱血捨身相助
+        shubi_laugh: 'assets/shubi_laugh.png',     // 鼠逼：爆笑
+        mom: 'assets/mom.png',                     // 媽媽（微笑）
+        mom_angry: 'assets/mom_angry.png',         // 媽媽：怒吼
+        mom_dizzy: 'assets/mom_dizzy.png',         // 媽媽：蚊香眼暈眩
+        mom_sleep: 'assets/mom_sleep.png',         // 媽媽：熟睡
+        dad: 'assets/dad.png',                     // 爸爸（微笑）
+        dad_serious: 'assets/dad_serious.png',     // 爸爸：假裝嚴肅
+        dad_wink: 'assets/dad_wink.png',           // 爸爸：眨眼偷笑
+      },
+      audio: {
+        momRoar: 'assets/mom_roar.mp3',     // 媽媽開場怒吼（選配）
+        momSnore: 'assets/mom_snore.mp3',   // 媽媽睡著打呼音效（選配）
+        gianSing: 'assets/gian_sing.mp3',   // 查理安／蚊子音效（選配）
+        growl: 'assets/growl.mp3',          // 肚子咕嚕嚕叫（選配）
+        banana: 'assets/banana.mp3',        // 發現黃金香蕉（選配）
+        bgm: 'assets/bgm.mp3',              // 背景音樂（支援 .mp3 或自動嘗試 assets/bgm.mp4）
+        battleBgm: 'assets/battle_bgm.mp3', // 戰鬥音樂（支援 .mp3 或自動嘗試 assets/battle_bgm.mp4）
+      },
+      video: {
+        dance: 'assets/dance.mp4',          // 鼠逼的搞笑舞影片（選配）
+        momAttack: 'assets/mom_attack.mp4', // 媽媽攻擊時的 4 秒影片（直式 3:4，選配）
+      },
+    };
+
+    const SPAWN_POS = { x: 405, y: 240 }; // 沙發初始點
+
+    // =====================================================
+    // 基礎 DOM / 提示 / 錯誤防呆工具
+    // =====================================================
+    const byId = (id) => document.getElementById(id);
+
+    function openModal(id) {
+      const el = byId(id);
+      if (el) el.classList.add('show');
+    }
+
+    function closeModal(id) {
+      const el = byId(id);
+      if (el) el.classList.remove('show');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, ms = 2200) {
+      const el = byId('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    function showErrorBanner(msg) {
+      const el = byId('error-banner');
+      const txt = byId('error-text');
+      if (txt) txt.textContent = msg;
+      if (el) el.classList.add('show');
+    }
+
+    function hideErrorBanner() {
+      const el = byId('error-banner');
+      if (el) el.classList.remove('show');
+    }
+
+    function haptic(ms = 14) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(ms);
+        }
+      } catch (_) {}
+    }
+
+    function triggerShake(id) {
+      const el = byId(id);
+      if (!el) return;
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+    }
+
+    // 全域錯誤捕捉（避免出現全白無提示）
+    window.addEventListener('error', (ev) => {
+      if (ev && ev.message) {
+        showErrorBanner(`發生錯誤：${ev.message}`);
+      }
+    });
+
+    // =====================================================
+    // 圖片預載與頭像備援渲染（單張表情缺少時自動退回基礎頭像）
+    // =====================================================
+    const loadedImgs = {};
+    const imgStatus = {};
+
+    function preloadImages() {
+      Object.entries(ASSETS.images).forEach(([key, url]) => {
+        if (!url) return;
+        const img = new Image();
+        imgStatus[key] = 'loading';
+        img.onload = () => {
+          imgStatus[key] = 'ok';
+          loadedImgs[key] = img;
+        };
+        img.onerror = () => {
+          imgStatus[key] = 'error';
+        };
+        img.src = url;
+      });
+    }
+
+    function getBaseImgKey(key) {
+      if (!key) return null;
+      const base = key.split('_')[0];
+      return ASSETS.images[base] ? base : null;
+    }
+
+    function hasValidImage(key) {
+      const img = loadedImgs[key];
+      return Boolean(key && img && imgStatus[key] === 'ok' && img.complete && img.naturalWidth > 0);
+    }
+
+    function resolveValidCanvasImg(imgKey) {
+      if (hasValidImage(imgKey)) return loadedImgs[imgKey];
+      const base = getBaseImgKey(imgKey);
+      if (base && base !== imgKey && hasValidImage(base)) return loadedImgs[base];
+      return null;
+    }
+
+    function renderAvatarHTML(imgKey, emoji) {
+      const safeEmoji = emoji || '🙂';
+      let useKey = imgKey;
+      if (useKey && (!ASSETS.images[useKey] || imgStatus[useKey] === 'error')) {
+        const base = getBaseImgKey(useKey);
+        useKey = (base && imgStatus[base] !== 'error') ? base : null;
+      }
+      if (useKey && ASSETS.images[useKey]) {
+        const safeUrl = ASSETS.images[useKey];
+        const base = getBaseImgKey(useKey);
+        const canFallback = base && base !== useKey && imgStatus[base] !== 'error';
+        const onErr = canFallback
+          ? `imgStatus['${useKey}']='error'; this.onerror=function(){imgStatus['${base}']='error'; if(this.parentNode){this.parentNode.textContent='${safeEmoji}';}}; this.src='${ASSETS.images[base]}';`
+          : `imgStatus['${useKey}']='error'; if(this.parentNode){this.parentNode.textContent='${safeEmoji}';}`;
+        return `<img src="${safeUrl}" alt="${safeEmoji}" onerror="${onErr}" />`;
+      }
+      return safeEmoji;
+    }
+
+    function setAvatarElement(el, imgKey, emoji) {
+      if (!el) return;
+      const base = getBaseImgKey(imgKey);
+      const nextKey = `${imgKey || 'none'}:${emoji || ''}:${imgStatus[imgKey] || 'none'}:${base ? (imgStatus[base] || 'none') : 'none'}`;
+      if (el.dataset.avatarKey === nextKey) return;
+      el.dataset.avatarKey = nextKey;
+      el.innerHTML = renderAvatarHTML(imgKey, emoji);
+    }
+
+    // =====================================================
+    // 安全音效引擎（支援 assets/*.mp3，失敗退回 Web Audio 合成）
+    // =====================================================
+    const SafeAudio = {
+      ctx: null,
+      muted: false,
+      audioFiles: {},
+      fileFailed: {},
+      ensure() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (_) {}
+      },
+      tone(freq = 440, dur = 0.1, type = 'sine', gainVal = 0.1, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.ensure();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + Math.max(0, delay);
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const safeFreq = Math.min(4000, Math.max(60, Number(freq) || 440));
+          const safeDur = Math.max(0.02, Number(dur) || 0.08);
+          const safeGain = Math.max(0.002, Math.min(0.3, Number(gainVal) || 0.08));
+
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(safeFreq, now);
+          gain.gain.setValueAtTime(safeGain, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + safeDur);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + safeDur + 0.015);
+        } catch (_) {}
+      },
+      playFile(key, fallbackFn) {
+        if (this.muted) return;
+        const url = ASSETS.audio[key];
+        if (!url || this.fileFailed[key]) {
+          if (typeof fallbackFn === 'function') fallbackFn();
+          return;
+        }
+        try {
+          let a = this.audioFiles[key];
+          if (!a) {
+            a = new Audio(url);
+            a.preload = 'none';
+            a.addEventListener('error', () => { this.fileFailed[key] = true; });
+            this.audioFiles[key] = a;
+          }
+          a.currentTime = 0;
+          const p = a.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              this.fileFailed[key] = true;
+              if (typeof fallbackFn === 'function') fallbackFn();
+            });
+          }
+        } catch (_) {
+          this.fileFailed[key] = true;
+          if (typeof fallbackFn === 'function') fallbackFn();
+        }
+      },
+    };
+
+    const SFX = {
+      click() {
+        SafeAudio.tone(620, 0.055, 'triangle', 0.07, 0);
+      },
+      item() {
+        SafeAudio.tone(523, 0.09, 'triangle', 0.11, 0);
+        SafeAudio.tone(659, 0.09, 'triangle', 0.11, 0.08);
+        SafeAudio.tone(784, 0.16, 'triangle', 0.12, 0.16);
+      },
+      error() {
+        SafeAudio.tone(220, 0.14, 'sawtooth', 0.1, 0);
+        SafeAudio.tone(165, 0.18, 'sawtooth', 0.1, 0.1);
+      },
+      hit() {
+        SafeAudio.tone(170, 0.12, 'sawtooth', 0.14, 0);
+        SafeAudio.tone(95, 0.14, 'square', 0.11, 0.06);
+      },
+      swat() {
+        SafeAudio.tone(1100, 0.05, 'square', 0.15, 0);
+        SafeAudio.tone(240, 0.09, 'sawtooth', 0.14, 0.03);
+        SafeAudio.tone(900, 0.06, 'triangle', 0.1, 0.08);
+      },
+      buzz() {
+        SafeAudio.tone(360, 0.1, 'sawtooth', 0.08, 0);
+        SafeAudio.tone(395, 0.1, 'sawtooth', 0.08, 0.09);
+        SafeAudio.tone(340, 0.14, 'sawtooth', 0.08, 0.18);
+      },
+      heal() {
+        SafeAudio.tone(440, 0.1, 'sine', 0.1, 0);
+        SafeAudio.tone(660, 0.15, 'sine', 0.11, 0.09);
+      },
+      win() {
+        SafeAudio.tone(523, 0.1, 'triangle', 0.12, 0);
+        SafeAudio.tone(659, 0.1, 'triangle', 0.12, 0.1);
+        SafeAudio.tone(784, 0.1, 'triangle', 0.12, 0.2);
+        SafeAudio.tone(1046, 0.28, 'triangle', 0.14, 0.3);
+      },
+      roar() {
+        SafeAudio.playFile('momRoar', () => {
+          SafeAudio.tone(190, 0.18, 'sawtooth', 0.14, 0);
+          SafeAudio.tone(150, 0.22, 'sawtooth', 0.14, 0.12);
+          SafeAudio.tone(110, 0.28, 'square', 0.12, 0.26);
+        });
+      },
+      snore() {
+        SafeAudio.playFile('momSnore', () => {
+          SafeAudio.tone(92, 0.36, 'sawtooth', 0.08, 0);
+          SafeAudio.tone(76, 0.42, 'triangle', 0.1, 0.18);
+          SafeAudio.tone(128, 0.24, 'sawtooth', 0.05, 0.68);
+          SafeAudio.tone(105, 0.22, 'triangle', 0.06, 0.85);
+        });
+      },
+      growl() {
+        SafeAudio.playFile('growl', () => {
+          SafeAudio.tone(130, 0.16, 'triangle', 0.11, 0);
+          SafeAudio.tone(105, 0.2, 'triangle', 0.11, 0.12);
+        });
+      },
+      banana() {
+        SafeAudio.playFile('banana', () => {
+          SafeAudio.tone(587, 0.1, 'triangle', 0.12, 0);
+          SafeAudio.tone(740, 0.1, 'triangle', 0.12, 0.09);
+          SafeAudio.tone(880, 0.12, 'triangle', 0.13, 0.18);
+          SafeAudio.tone(1175, 0.3, 'triangle', 0.14, 0.28);
+        });
+      },
+    };
+
+    // =====================================================
+    // 背景音樂與戰鬥音樂管理器（同時相容 .mp3 與 .mp4 影片檔）
+    // =====================================================
+    const BGM = {
+      currentTrack: null, // 'explore' | 'battle' | null
+      pausedByOverlay: false,
+      slots: {
+        explore: { candidates: [], idx: 0, el: null, exhausted: false, vol: 0.45 },
+        battle: { candidates: [], idx: 0, el: null, exhausted: false, vol: 0.55 },
+      },
+      buildCandidates(primaryUrl) {
+        const list = [];
+        if (primaryUrl) {
+          list.push(primaryUrl);
+          // 若設定的是預設 assets/ 路徑，自動補上 .mp4 / .mp3 互換備援
+          if (/^assets\/[^/]+\.mp3$/i.test(primaryUrl)) {
+            list.push(primaryUrl.replace(/\.mp3$/i, '.mp4'));
+          } else if (/^assets\/[^/]+\.mp4$/i.test(primaryUrl)) {
+            list.push(primaryUrl.replace(/\.mp4$/i, '.mp3'));
+          }
+        }
+        return list;
+      },
+      init() {
+        this.slots.explore.candidates = this.buildCandidates(ASSETS.audio.bgm);
+        this.slots.battle.candidates = this.buildCandidates(ASSETS.audio.battleBgm);
+      },
+      isVideoUrl(url) {
+        return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url || '');
+      },
+      ensureElement(track) {
+        const slot = this.slots[track];
+        if (!slot || slot.exhausted) return null;
+        if (slot.idx >= slot.candidates.length) {
+          slot.exhausted = true;
+          return null;
+        }
+        if (slot.el) return slot.el;
+
+        const host = byId('bgm-host') || document.body;
+        const url = slot.candidates[slot.idx];
+        const el = document.createElement(this.isVideoUrl(url) ? 'video' : 'audio');
+        el.loop = true;
+        el.preload = 'auto';
+        el.volume = slot.vol;
+        if (el.tagName === 'VIDEO') {
+          el.playsInline = true;
+          el.setAttribute('playsinline', '');
+          el.setAttribute('webkit-playsinline', '');
+        }
+        el.addEventListener('error', () => {
+          try {
+            el.pause();
+            if (el.parentNode) el.parentNode.removeChild(el);
+          } catch (_) {}
+          slot.el = null;
+          slot.idx++;
+          if (slot.idx < slot.candidates.length) {
+            if (this.currentTrack === track && !this.pausedByOverlay) {
+              this.tryPlayElement(track, false);
+            }
+          } else {
+            slot.exhausted = true;
+          }
+        });
+        host.appendChild(el);
+        el.src = url;
+        slot.el = el;
+        return el;
+      },
+      tryPlayElement(track, restart = false) {
+        const slot = this.slots[track];
+        if (!slot || slot.exhausted) return;
+        const el = this.ensureElement(track);
+        if (!el) return;
+        try {
+          if (restart && el.readyState >= 1) {
+            el.currentTime = 0;
+          }
+          const p = el.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
+          }
+        } catch (_) {}
+      },
+      play(track, restart = false) {
+        if (!this.slots[track]) return;
+        this.pausedByOverlay = false;
+        const changed = this.currentTrack !== track;
+        if (changed) {
+          Object.keys(this.slots).forEach((k) => {
+            if (k !== track && this.slots[k].el) {
+              try { this.slots[k].el.pause(); } catch (_) {}
+            }
+          });
+        }
+        this.currentTrack = track;
+        const shouldRestart = restart || (track === 'battle' && changed);
+        this.tryPlayElement(track, shouldRestart);
+      },
+      pause() {
+        this.pausedByOverlay = true;
+        Object.values(this.slots).forEach((s) => {
+          if (s.el) {
+            try { s.el.pause(); } catch (_) {}
+          }
+        });
+      },
+      stop() {
+        this.currentTrack = null;
+        this.pausedByOverlay = false;
+        Object.values(this.slots).forEach((s) => {
+          if (s.el) {
+            try {
+              s.el.pause();
+              if (s.el.readyState >= 1) s.el.currentTime = 0;
+            } catch (_) {}
+          }
+        });
+      },
+      resumeIfNeeded() {
+        if (!this.currentTrack || this.pausedByOverlay || document.hidden) return;
+        const slot = this.slots[this.currentTrack];
+        if (slot && slot.el && slot.el.paused && !slot.exhausted) {
+          try {
+            const p = slot.el.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+      },
+    };
+
+    // =====================================================
+    // 頭像、地圖座標、道具與敵人定義
+    // =====================================================
+    const WORLD_W = 1000;
+    const WORLD_H = 1000;
+    const CELL = 20;
+    const GRID_N = WORLD_W / CELL; // 50x50 尋路網格
+
+    const PORTRAITS = {
+      monkey: { img: 'monkey', emoji: '🐵' },
+      monkey_happy: { img: 'monkey_happy', emoji: '🤩' },
+      monkey_scared: { img: 'monkey_scared', emoji: '😱' },
+      monkey_silly: { img: 'monkey_silly', emoji: '🥺' },
+      monkey_sneaky: { img: 'monkey_sneaky', emoji: '😏' },
+      monkey_tired: { img: 'monkey_tired', emoji: '🥱' },
+      gian: { img: 'gian', emoji: '😰' },
+      gian_happy: { img: 'gian_happy', emoji: '😭' },
+      mosquito: { img: null, emoji: '🦟' },
+      shubi: { img: 'shubi', emoji: '🐭' },
+      shubi_hero: { img: 'shubi_hero', emoji: '😤' },
+      shubi_laugh: { img: 'shubi_laugh', emoji: '🤣' },
+      mom: { img: 'mom', emoji: '👩‍🦰' },
+      mom_angry: { img: 'mom_angry', emoji: '😡' },
+      mom_dizzy: { img: 'mom_dizzy', emoji: '😵‍💫' },
+      mom_sleep: { img: 'mom_sleep', emoji: '😴' },
+      dad: { img: 'dad', emoji: '👨' },
+      dad_serious: { img: 'dad_serious', emoji: '🧐' },
+      dad_wink: { img: 'dad_wink', emoji: '😉' },
+      item: { img: null, emoji: '✨' },
+    };
+
+    const WALLS = [
+      { x: 0, y: 0, w: 1000, h: 18 },
+      { x: 0, y: 982, w: 1000, h: 18 },
+      { x: 0, y: 0, w: 18, h: 438 },
+      { x: 0, y: 572, w: 18, h: 428 },
+      { x: 982, y: 0, w: 18, h: 1000 },
+      { x: 636, y: 18, w: 22, h: 402 },
+      { x: 785, y: 420, w: 197, h: 22 },
+      { x: 300, y: 564, w: 332, h: 22 },
+      { x: 610, y: 564, w: 22, h: 418 },
+      { x: 300, y: 710, w: 22, h: 272 },
+      { x: 785, y: 564, w: 197, h: 22 },
+    ];
+
+    const ROOMS = [
+      { x: 18, y: 18, w: 618, h: 546, bg: '#fff9e6' },
+      { x: 658, y: 18, w: 324, h: 402, bg: '#edf6ff' },
+      { x: 18, y: 564, w: 282, h: 418, bg: '#fff4e6' },
+      { x: 322, y: 586, w: 288, h: 396, bg: '#fff0f6' },
+      { x: 632, y: 586, w: 350, h: 396, bg: '#f3f0ff' },
+    ];
+
+    const FURNITURE = [
+      { id: 'tv', name: '電視櫃', x: 55, y: 120, w: 150, h: 295, color: '#868e96', textColor: '#ffe066', label: '電視櫃', interact: true },
+      { id: 'sofa', name: '沙發', x: 460, y: 55, w: 145, h: 365, color: '#adb5bd', textColor: '#ffe066', label: '沙發', interact: true },
+      { id: 'plant', name: '盆栽', x: 262, y: 24, w: 72, h: 66, color: '#74c69d', textColor: '#1b4332', label: '盆栽', interact: true },
+      { id: 'coffee_table', name: '茶几', x: 282, y: 185, w: 96, h: 72, color: '#c69c6d', textColor: '#fffdf5', label: '茶几', interact: true },
+      { id: 'hall_cabinet', name: '雜物櫃', x: 472, y: 498, w: 108, h: 56, color: '#9c8972', textColor: '#ffe066', label: '雜物櫃', interact: true },
+      { id: 'bookshelf', name: '書櫃', x: 695, y: 24, w: 170, h: 58, color: '#8d6e63', textColor: '#ffe066', label: '書櫃', interact: true },
+      { id: 'pc', name: '電腦桌', x: 860, y: 200, w: 110, h: 200, color: '#a0724f', textColor: '#ffe066', label: '電腦桌', interact: true },
+      { id: 'snack', name: '零食櫃', x: 55, y: 582, w: 150, h: 215, color: '#b08968', textColor: '#ffe066', label: '零食櫃', interact: true },
+      { id: 'fridge', name: '冰箱', x: 55, y: 815, w: 150, h: 150, color: '#ced4da', textColor: '#343a40', label: '冰箱', interact: true },
+      { id: 'dresser', name: '化妝台', x: 518, y: 594, w: 84, h: 58, color: '#f7b2bd', textColor: '#231f20', label: '化妝台', interact: true },
+      { id: 'mom_bed', name: '媽媽床', x: 348, y: 745, w: 248, h: 212, color: '#ff8787', textColor: '#fff', label: '媽媽床', interact: true },
+      { id: 'wardrobe', name: '衣櫃', x: 845, y: 594, w: 126, h: 54, color: '#9c7cc4', textColor: '#fff', label: '衣櫃', interact: true },
+      { id: 'hero_bed', name: '主角床', x: 782, y: 710, w: 182, h: 242, color: '#ffd43b', textColor: '#231f20', label: '主角床', interact: true },
+      { id: 'toy_box', name: '玩具箱', x: 644, y: 904, w: 82, h: 64, color: '#63e6be', textColor: '#231f20', label: '玩具箱', interact: true },
+    ];
+
+    const NPCS = [
+      { id: 'gian', name: '阿東', x: 130, y: 72, r: 22, emoji: '😰', imgKey: 'gian', bodyColor: '#fd7e14' },
+      { id: 'shubi', name: '鼠逼', x: 765, y: 325, r: 22, emoji: '🐭', imgKey: 'shubi', bodyColor: '#845ef7' },
+      { id: 'dad', name: '爸爸', x: 48, y: 505, r: 22, emoji: '👨', imgKey: 'dad', bodyColor: '#339af0' },
+      { id: 'mom', name: '媽媽', x: 425, y: 650, r: 23, emoji: '👩‍🦰', imgKey: 'mom', bodyColor: '#f03e3e' },
+    ];
+
+    const FLOOR_ITEMS = [
+      { id: 'penguin', name: '企鵝玩偶', emoji: '🐧', x: 705, y: 835, r: 20, flag: 'gotPenguin' },
+      { id: 'apple', name: '紅蘋果', emoji: '🍎', x: 252, y: 920, r: 20, flag: 'gotApple' },
+      { id: 'juice', name: '蘋果汁', emoji: '🧃', x: 925, y: 122, r: 20, flag: 'gotJuice' },
+    ];
+
+    const TABLET_POS = { x: 545, y: 900 };
+    // 彩蛋觸發區：電腦房與主角房中間空間右側牆壁（y:442..564）
+    const LIGHT_SWITCH_WALL = { x: 982, y: 442, w: 18, h: 122 };
+
+    const ITEM_DEFS = {
+      watermelon: { name: '西瓜', emoji: '🍉', desc: '冰冰涼涼大西瓜，恢復 50% 飽足感', consumable: true, healHp: 50 },
+      penguin: { name: '企鵝玩偶', emoji: '🐧', desc: '肉猴醬最愛的抱枕（收集道具）', consumable: false },
+      squishy: { name: '捏捏樂', emoji: '🐾', desc: '超療癒紓壓小物，按下去會啾啾叫（收集道具）', consumable: false },
+      homework: { name: '作業', emoji: '📝', desc: '還沒寫完的神祕作業……（收集道具）', consumable: false },
+      idolCards: { name: '偶像卡片', emoji: '🃏', desc: '幫助查理安打敗三斑家蚊獲得，之後關卡能賣錢！', consumable: false },
+      papaya: { name: '木瓜', emoji: '🍈', desc: '對付最後一關魔王關卡才能使用！', consumable: false },
+      swatter: { name: '電蚊拍', emoji: '🏸', desc: '劈啪作響的居家網拍（可重複使用）', consumable: true, reusable: true },
+      bottle: { name: '寶特瓶', emoji: '🧴', desc: '阿東最喜歡的回收物', consumable: true },
+      can: { name: '鐵鋁罐', emoji: '🥫', desc: '阿東最喜歡的回收物', consumable: true },
+      boba: { name: '珍珠奶茶', emoji: '🧋', desc: '恢復 45% 飽足感與 40% 活力值', consumable: true, healHp: 45, healSp: 20 },
+      onigiri: { name: '吃剩的御飯糰', emoji: '🍙', desc: '恢復 35% 飽足感', consumable: true, healHp: 35 },
+      earplugs: { name: '噪音耳塞', emoji: '🎧', desc: '恢復 40% 活力值並提升防禦', consumable: true, healSp: 20 },
+      candy: { name: '檸檬糖', emoji: '🍋', desc: '恢復 15% 飽足感與 20% 活力值', consumable: true, healHp: 15, healSp: 10 },
+      cookie: { name: '奶油餅乾', emoji: '🍪', desc: '恢復 25% 飽足感與 20% 活力值', consumable: true, healHp: 25, healSp: 10 },
+      baguette: { name: '法國麵包', emoji: '🥖', desc: '硬梆梆但超有飽足感，恢復 40% 飽足感', consumable: true, healHp: 40 },
+      chips: { name: '洋芋片', emoji: '🥔', desc: '恢復 30% 飽足感與 10% 活力值', consumable: true, healHp: 30, healSp: 5 },
+      juice: { name: '蘋果汁', emoji: '🧃', desc: '恢復 20% 飽足感與 30% 活力值', consumable: true, healHp: 20, healSp: 15 },
+      apple: { name: '紅蘋果', emoji: '🍎', desc: '脆脆甜甜，恢復 20% 飽足感', consumable: true, healHp: 20 },
+      gummy: { name: '提神軟糖', emoji: '🍬', desc: '恢復 30% 活力值', consumable: true, healSp: 15 },
+      drink: { name: '運動飲料', emoji: '🥤', desc: '恢復 40% 活力值', consumable: true, healSp: 20 },
+      milktea: { name: '麥香奶茶', emoji: '🥛', desc: '恢復 30% 飽足感與 30% 活力值', consumable: true, healHp: 30, healSp: 15 },
+    };
+
+    const ENEMIES = {
+      adong: {
+        id: 'adong', name: '阿東', portrait: 'gian', maxHp: 100, atk: 30,
+        warn: '', oneshot: false,
+        moves: [
+          { name: '阿公呸呸攻擊', sfx: 'hit', dmg: [30, 30], spDmg: 15, msg: '阿東朝你大喊：「臭醬! 黑史災!」' },
+        ],
+      },
+      mosquito: {
+        id: 'mosquito', name: '三斑家蚊', portrait: 'mosquito', maxHp: 100, atk: 11,
+        warn: '', oneshot: false,
+        moves: [
+          { name: '嗡嗡俯衝叮咬', sfx: 'buzz', dmg: [8, 12], msg: '三斑家蚊俯衝叮了肉猴醬一大包！癢死啦！' },
+          { name: '半夜耳邊嗡嗡叫', sfx: 'buzz', dmg: [7, 10], msg: '三斑家蚊貼在耳邊「嗡嗡嗡——」超崩潰！' },
+        ],
+      },
+      mom_oneshot: {
+        id: 'mom_oneshot', name: '暴怒的媽媽', portrait: 'mom_angry', maxHp: 999, atk: 9999,
+        warn: '🚨 媽媽正在氣頭上！情況超級不妙！', oneshot: true,
+        moves: [
+          { name: '終極母愛獅吼', sfx: 'roar', dmg: [9999, 9999], msg: '媽媽爆怒：「零食全吃光還敢闖進我房間？！」瞬間秒殺！' },
+        ],
+      },
+      mom_sleep1: {
+        id: 'mom_sleep1', name: '睡眼惺忪的媽媽（第1戰）', portrait: 'mom_sleep', maxHp: 55, atk: 20,
+        warn: '', oneshot: false,
+        moves: [
+          { name: '夢話唸作業', sfx: 'roar', dmg: [20, 20], spDmg: 5, msg: '媽媽閉著眼嘟囔：「作業…寫完了沒……」' },
+          { name: '迷糊揮枕頭', sfx: 'hit', dmg: [20, 20], spDmg: 5, msg: '媽媽迷迷糊糊甩出枕頭！' },
+        ],
+      },
+      mom_sleep2: {
+        id: 'mom_sleep2', name: '半夢半醒的媽媽（第2戰）', portrait: 'mom_sleep', maxHp: 70, atk: 20,
+        warn: '', oneshot: false,
+        moves: [
+          { name: '抓棉被護體', sfx: 'hit', dmg: [20, 20], spDmg: 5, msg: '媽媽緊抓床邊，不小心踹到肉猴醬！' },
+          { name: '半醒嘟囔', sfx: 'roar', dmg: [20, 20], spDmg: 5, msg: '媽媽瞇著眼：「誰…在床邊晃……？」' },
+        ],
+      },
+    };
+
+    const AI_DRAMAS = [
+      { title: '總裁竟然是香蕉', emoji: '🍌', badge: '爆紅', joke: '「女人，你剝開的不只是我的皮，還有我的心。」……這什麼鬼啦！' },
+      { title: '重生之我吃了十碗飯', emoji: '🍚', badge: 'AI', joke: '主角重生後第一件事就是再盛第十一碗，肉猴醬看得流口水！' },
+      { title: '系統送我無限雞排', emoji: '🍗', badge: '熱門', joke: '結果點進去要看 99 秒廣告，根本騙人！' },
+      { title: '霸道媽媽愛上拖鞋', emoji: '🩴', badge: '神劇', joke: '拖鞋一飛出去全場安靜，這劇情好有陰影……' },
+      { title: '校霸搶走我的便當', emoji: '🍱', badge: 'AI', joke: '搶走以後發現裡面只有白飯跟三片紅蘿蔔！' },
+      { title: '猴子逆襲當首富', emoji: '🐒', badge: '爆紅', joke: '主角竟然跟我長得好像，但他有香蕉我有空胃！' },
+      { title: '被窩裡的神秘頻道', emoji: '🛌', badge: '新片', joke: '演到一半突然跳出「請先去睡覺」，嚇死我了！' },
+      { title: '冰箱空了誰幹的', emoji: '🧊', badge: 'AI', joke: '……嫌疑人正在蓋棉被偷滑這支影片。' },
+    ];
+
+    // =====================================================
+    // 遊戲全域狀態
+    // =====================================================
+    let state = null;
+    let battleTimers = [];
+    let redLightTimer = null;
+    let momAttackEndTimer = null;
+    let momAttackTickTimer = null;
+    let danceBtnTimer = null;
+    let danceBtnRemain = 0;
+    const HAOHAO_OPTIONS = ['好油喔!', '阿鳥威!', '牛逼!'];
+    const haohaoQuizSelected = new Set();
+    const ripples = [];
+    let walkableGrid = [];
+    let lastTs = 0;
+    let pendingLightSwitch = false;
+
+    function initState() {
+      clearBattleTimers();
+      clearDanceTimer();
+      haohaoQuizSelected.clear();
+      pendingLightSwitch = false;
+      buildWalkableGrid();
+      state = {
+        mode: 'title', // title | explore | dialogue | battle | video | tablet | ending
+        time: 0,
+        decayTimer: 0,
+        snoreTimer: 0,
+        tiredToastShown: false,
+        lightsOff: false,
+        player: {
+          x: SPAWN_POS.x,
+          y: SPAWN_POS.y,
+          r: 18,
+          speed: 220,
+          hp: 100,
+          maxHp: 100,
+          sp: 50,
+          maxSp: 50,
+          coins: 20,
+          facing: 1,
+        },
+        path: [],
+        inventory: {},
+        flags: {
+          gotWatermelon: false,
+          gotPenguin: false,
+          gotSquishy: false,
+          gotHomework: false,
+          gotIdolCards: false,
+          gotPapaya: false,
+          gotPlant: false,
+          gotCoffeeTable: false,
+          gotHallCabinet: false,
+          gotBookshelf: false,
+          gotJuice: false,
+          gotApple: false,
+          gotDresser: false,
+          gotWardrobe: false,
+          gotToyBox: false,
+          shubiStage: 0,
+          gotShubiSkill: false,
+          charlieAppeared: false,
+          mosquitoDefeated: false,
+          metGian: false,
+          metShubi: false,
+          dadGaveCoins: false,
+          searchedSnack: false,
+          searchedSofa: false,
+          momStage: 0,
+          momDefeated: false,
+          snoreTriggeredOnce: false,
+          gotTablet: false,
+          gotBananaHint: false,
+          cleared: false,
+        },
+        tabletVisited: {
+          xhs: false,
+          tiktok: false,
+          invest: false,
+          xiaolu: false,
+          haohao: false,
+        },
+        dialogue: null,
+        battle: null,
+        videoCallback: null,
+      };
+      setLightsOff(false);
+      updateHUD();
+    }
+
+    // 切換關燈彩蛋暗灰效果（只影響地圖畫布，不影響頂部狀態列顏色）
+    function setLightsOff(off) {
+      if (state) state.lightsOff = !!off;
+      const cv = byId('game-canvas');
+      if (cv) cv.classList.toggle('lights-off', !!off);
+      const dlg = byId('dialogue-overlay');
+      if (dlg) dlg.classList.toggle('lights-off-dlg', !!off);
+    }
+
+    // 觸發關燈彩蛋：地圖變暗灰 → 媽媽生氣 → 主角驚訝 → 回沙發且飽足感與活力值變為 90%
+    function triggerLightOffEasterEgg() {
+      if (!state || state.mode !== 'explore' || state.lightsOff) return;
+      pendingLightSwitch = false;
+      state.path = [];
+      releaseAllDirs();
+      setLightsOff(true);
+      SafeAudio.tone(1100, 0.035, 'square', 0.1, 0);
+      SafeAudio.tone(240, 0.05, 'triangle', 0.12, 0.04);
+      haptic(35);
+      showDialogue([
+        {
+          speaker: '媽媽',
+          portrait: 'mom_angry',
+          sfx: 'roar',
+          text: '是誰把電燈關掉了? 白目@@!',
+        },
+        {
+          speaker: '肉猴醬',
+          portrait: 'monkey_scared',
+          text: '挖哩咧，豬妞!!!',
+        },
+      ], () => {
+        state.player.x = SPAWN_POS.x;
+        state.player.y = SPAWN_POS.y;
+        state.path = [];
+        state.player.hp = Math.round(state.player.maxHp * 0.9);
+        state.player.sp = Math.round(state.player.maxSp * 0.9);
+        state.tiredToastShown = false;
+        setLightsOff(false);
+        updateHUD();
+      });
+    }
+
+    function clearRedLightTimer() {
+      if (redLightTimer) {
+        clearInterval(redLightTimer);
+        redLightTimer = null;
+      }
+    }
+
+    function clearMomAttackVideo() {
+      if (momAttackEndTimer) {
+        clearTimeout(momAttackEndTimer);
+        momAttackEndTimer = null;
+      }
+      if (momAttackTickTimer) {
+        clearInterval(momAttackTickTimer);
+        momAttackTickTimer = null;
+      }
+      const v = byId('mom-attack-video-el');
+      if (v) {
+        try {
+          v.pause();
+          if (v.readyState >= 1) v.currentTime = 0;
+        } catch (_) {}
+      }
+      closeModal('mom-attack-overlay');
+    }
+
+    function clearBattleTimers() {
+      battleTimers.forEach((id) => clearTimeout(id));
+      battleTimers = [];
+      clearRedLightTimer();
+      clearMomAttackVideo();
+    }
+
+    function clearDanceTimer() {
+      if (danceBtnTimer) {
+        clearInterval(danceBtnTimer);
+        danceBtnTimer = null;
+      }
+      danceBtnRemain = 0;
+    }
+
+    function scheduleBattle(fn, ms) {
+      const id = setTimeout(() => {
+        battleTimers = battleTimers.filter((t) => t !== id);
+        if (state && state.mode === 'battle') fn();
+      }, ms);
+      battleTimers.push(id);
+    }
+
+    // =====================================================
+    // 道具、疲累狀態與 HUD 更新
+    // =====================================================
+    function addItem(key, qty = 1) {
+      if (!state || !ITEM_DEFS[key]) return;
+      state.inventory[key] = (state.inventory[key] || 0) + qty;
+    }
+
+    function isPlayerTired() {
+      if (!state || state.mode === 'battle' || state.mode === 'title') return false;
+      const hpPct = (state.player.hp / state.player.maxHp) * 100;
+      const spPct = (state.player.sp / state.player.maxSp) * 100;
+      return hpPct < 50 || spPct < 50;
+    }
+
+    function checkTiredState(allowToast = true) {
+      if (!state || state.mode === 'battle' || state.mode === 'title') return;
+      const hpPct = (state.player.hp / state.player.maxHp) * 100;
+      const spPct = (state.player.sp / state.player.maxSp) * 100;
+      const tired = hpPct < 50 || spPct < 50;
+      if (tired) {
+        if (allowToast && !state.tiredToastShown && state.mode === 'explore') {
+          state.tiredToastShown = true;
+          showToast('我好累!好想睡!zzz', 2800);
+        }
+      } else {
+        state.tiredToastShown = false;
+      }
+    }
+
+    function updateHUD() {
+      if (!state) return;
+      const p = state.player;
+      const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100)));
+      const spPct = Math.max(0, Math.min(100, Math.round((p.sp / p.maxSp) * 100)));
+
+      if (byId('hp-bar')) byId('hp-bar').style.width = `${hpPct}%`;
+      if (byId('hp-text')) byId('hp-text').textContent = `${hpPct}%`;
+      if (byId('sp-bar')) byId('sp-bar').style.width = `${spPct}%`;
+      if (byId('sp-text')) byId('sp-text').textContent = `${spPct}%`;
+      if (byId('coin-text')) byId('coin-text').textContent = String(p.coins);
+
+      const chips = [
+        ['chip-watermelon', state.flags.gotWatermelon],
+        ['chip-penguin', state.flags.gotPenguin],
+        ['chip-squishy', state.flags.gotSquishy],
+        ['chip-homework', state.flags.gotHomework],
+        ['chip-idolCards', state.flags.gotIdolCards],
+      ];
+      let gotCount = 0;
+      chips.forEach(([id, ok]) => {
+        const el = byId(id);
+        if (el) el.classList.toggle('got', !!ok);
+        if (ok) gotCount++;
+      });
+      if (byId('tracker-count')) byId('tracker-count').textContent = `${gotCount}/5`;
+
+      checkTiredState(true);
+    }
+
+    // =====================================================
+    // 碰撞偵測與 50×50 BFS 尋路
+    // =====================================================
+    function rectHitCircle(rx, ry, rw, rh, cx, cy, cr) {
+      const nx = Math.max(rx, Math.min(cx, rx + rw));
+      const ny = Math.max(ry, Math.min(cy, ry + rh));
+      return Math.hypot(cx - nx, cy - ny) < cr;
+    }
+
+    function distToRect(rx, ry, rw, rh, px, py) {
+      const nx = Math.max(rx, Math.min(px, rx + rw));
+      const ny = Math.max(ry, Math.min(py, ry + rh));
+      return Math.hypot(px - nx, py - ny);
+    }
+
+    function isSolidAt(x, y, pad = 16) {
+      if (x < pad || y < pad || x > WORLD_W - pad || y > WORLD_H - pad) return true;
+      for (const w of WALLS) {
+        if (rectHitCircle(w.x, w.y, w.w, w.h, x, y, pad)) return true;
+      }
+      for (const f of FURNITURE) {
+        if (rectHitCircle(f.x, f.y, f.w, f.h, x, y, pad)) return true;
+      }
+      return false;
+    }
+
+    function buildWalkableGrid() {
+      walkableGrid = Array.from({ length: GRID_N }, (_, gy) =>
+        Array.from({ length: GRID_N }, (_, gx) => {
+          const cx = gx * CELL + CELL / 2;
+          const cy = gy * CELL + CELL / 2;
+          return !isSolidAt(cx, cy, 15);
+        })
+      );
+    }
+
+    function findNearestWalkableCell(gx, gy) {
+      const cgx = Math.max(0, Math.min(GRID_N - 1, gx));
+      const cgy = Math.max(0, Math.min(GRID_N - 1, gy));
+      if (walkableGrid[cgy] && walkableGrid[cgy][cgx]) return [cgx, cgy];
+      for (let r = 1; r <= 10; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = cgx + dx;
+            const ny = cgy + dy;
+            if (nx >= 0 && nx < GRID_N && ny >= 0 && ny < GRID_N && walkableGrid[ny][nx]) {
+              return [nx, ny];
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function findPath(sx, sy, tx, ty) {
+      const start = findNearestWalkableCell(Math.floor(sx / CELL), Math.floor(sy / CELL));
+      const goal = findNearestWalkableCell(Math.floor(tx / CELL), Math.floor(ty / CELL));
+      if (!start || !goal) return [];
+      if (start[0] === goal[0] && start[1] === goal[1]) return [];
+
+      const q = [start];
+      const visited = new Uint8Array(GRID_N * GRID_N);
+      const prev = new Int32Array(GRID_N * GRID_N).fill(-1);
+      const idx = (x, y) => y * GRID_N + x;
+      visited[idx(start[0], start[1])] = 1;
+
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      let found = false;
+      while (q.length) {
+        const [x, y] = q.shift();
+        if (x === goal[0] && y === goal[1]) {
+          found = true;
+          break;
+        }
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+          const ni = idx(nx, ny);
+          if (visited[ni] || !walkableGrid[ny][nx]) continue;
+          visited[ni] = 1;
+          prev[ni] = idx(x, y);
+          q.push([nx, ny]);
+        }
+      }
+      if (!found) return [];
+
+      const path = [];
+      let cur = idx(goal[0], goal[1]);
+      const startIdx = idx(start[0], start[1]);
+      while (cur !== -1 && cur !== startIdx) {
+        const cx = cur % GRID_N;
+        const cy = Math.floor(cur / GRID_N);
+        path.push({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 });
+        cur = prev[cur];
+      }
+      path.reverse();
+      return path;
+    }
+
+    // =====================================================
+    // 開始遊戲與對話系統
+    // =====================================================
+    function startGame() {
+      SafeAudio.ensure();
+      SFX.click();
+      closeModal('title-overlay');
+      initState();
+      state.mode = 'explore';
+      BGM.play('explore', true);
+      SFX.roar();
+      showDialogue([
+        {
+          speaker: '媽媽',
+          portrait: 'mom_angry',
+          text: '肉猴醬！！你看看冰箱跟零食櫃，家裡的食物全被你吃光光啦！！給我乖乖回房間反省！！',
+        },
+        {
+          speaker: '肉猴醬',
+          portrait: 'monkey_tired',
+          sfx: 'growl',
+          text: '咕嚕嚕……可是我真的吃不飽嘛！聽說有一種神祕食物能吃飽，看看家裡能不能找到線索吧！',
+        },
+      ]);
+    }
+
+    function showDialogue(queue, onComplete = null) {
+      if (!Array.isArray(queue) || queue.length === 0) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      releaseAllDirs();
+      state.path = [];
+      state.mode = 'dialogue';
+      state.dialogue = { queue: queue.slice(), index: 0, onComplete };
+      openModal('dialogue-overlay');
+      renderCurrentDialogue();
+    }
+
+    function renderCurrentDialogue() {
+      if (!state || !state.dialogue) return;
+      const d = state.dialogue;
+      if (d.index >= d.queue.length) {
+        const cb = d.onComplete;
+        state.dialogue = null;
+        closeModal('dialogue-overlay');
+        state.mode = 'explore';
+        if (typeof cb === 'function') cb();
+        checkTiredState(true);
+        return;
+      }
+
+      const line = d.queue[d.index];
+      const pDef = PORTRAITS[line.portrait] || PORTRAITS.item;
+      byId('dlg-speaker').textContent = line.speaker || '系統';
+      setAvatarElement(byId('dlg-portrait'), pDef.img, pDef.emoji);
+      byId('dlg-text').textContent = line.text || '';
+
+      if (line.sfx && typeof SFX[line.sfx] === 'function') {
+        SFX[line.sfx]();
+      }
+
+      const choiceBox = byId('dlg-choices');
+      const hintEl = byId('dlg-hint');
+      choiceBox.innerHTML = '';
+
+      if (Array.isArray(line.choices) && line.choices.length > 0) {
+        hintEl.style.display = 'none';
+        line.choices.forEach((ch) => {
+          const btn = document.createElement('button');
+          btn.className = `big-btn ${ch.cls || 'primary'}`;
+          btn.textContent = ch.label;
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            SFX.click();
+            state.dialogue = null;
+            closeModal('dialogue-overlay');
+            state.mode = 'explore';
+            if (typeof ch.action === 'function') ch.action();
+          };
+          choiceBox.appendChild(btn);
+        });
+      } else {
+        hintEl.style.display = 'block';
+        hintEl.textContent = d.index < d.queue.length - 1 ? '輕點繼續 ▼' : '輕點關閉 ▼';
+      }
+    }
+
+    function advanceDialogue() {
+      if (!state || state.mode !== 'dialogue' || !state.dialogue) return;
+      const cur = state.dialogue.queue[state.dialogue.index];
+      if (cur && Array.isArray(cur.choices) && cur.choices.length > 0) return;
+      SFX.click();
+      state.dialogue.index++;
+      renderCurrentDialogue();
+    }
+
+    function onDialogueBackdropTap(e) {
+      if (e.target && e.target.id === 'dialogue-overlay') advanceDialogue();
+    }
+
+    function onDialogueBoxTap(e) {
+      if (e.target && e.target.closest('button')) return;
+      advanceDialogue();
+    }
+
+    // =====================================================
+    // 地圖互動偵測（NPC、地板道具、平板、所有家具）
+    // =====================================================
+    function getNearbyTarget() {
+      if (!state) return null;
+      const px = state.player.x;
+      const py = state.player.y;
+      const list = [];
+
+      NPCS.forEach((n) => {
+        if (n.id === 'gian' && !state.flags.charlieAppeared) return;
+        list.push({
+          id: n.id,
+          name: n.id === 'mom' && isMomAsleep() ? '媽媽 💤' : n.name,
+          emoji: n.id === 'mom' && isMomAsleep() ? '😴' : n.emoji,
+          x: n.x, y: n.y,
+          dist: Math.hypot(px - n.x, py - n.y),
+          range: 84,
+        });
+      });
+
+      FLOOR_ITEMS.forEach((it) => {
+        if (state.flags[it.flag]) return;
+        list.push({
+          id: it.id, name: it.name, emoji: it.emoji,
+          x: it.x, y: it.y,
+          dist: Math.hypot(px - it.x, py - it.y),
+          range: 72,
+        });
+      });
+
+      if (!state.flags.gotTablet && state.flags.momDefeated) {
+        const momBed = FURNITURE.find((f) => f.id === 'mom_bed');
+        list.push({
+          id: 'tablet', name: '平板電腦', emoji: '📱',
+          x: TABLET_POS.x, y: TABLET_POS.y,
+          dist: momBed ? distToRect(momBed.x, momBed.y, momBed.w, momBed.h, px, py) : Math.hypot(px - TABLET_POS.x, py - TABLET_POS.y),
+          range: 76,
+        });
+      }
+
+      FURNITURE.forEach((f) => {
+        if (!f.interact) return;
+        list.push({
+          id: f.id, name: f.name, emoji: '🔍',
+          x: f.x + f.w / 2, y: f.y + f.h / 2,
+          dist: distToRect(f.x, f.y, f.w, f.h, px, py),
+          range: 62,
+        });
+      });
+
+      const inRange = list.filter((it) => it.dist <= it.range);
+      if (!inRange.length) return null;
+      inRange.sort((a, b) => a.dist - b.dist);
+      return inRange[0];
+    }
+
+    function isMomAsleep() {
+      return Boolean((state.flags.metGian && state.flags.metShubi) || state.flags.momDefeated);
+    }
+
+    function triggerInteract() {
+      if (!state || state.mode !== 'explore') return;
+      SafeAudio.ensure();
+      const target = getNearbyTarget();
+      if (!target) {
+        SFX.click();
+        showToast('附近沒有可調查的東西，走近一點試試！');
+        return;
+      }
+      interactById(target.id);
+    }
+
+    function interactById(id) {
+      if (!state || state.mode !== 'explore') return;
+      SFX.click();
+      switch (id) {
+        case 'gian': interactGian(); break;
+        case 'shubi': interactShubi(); break;
+        case 'dad': interactDad(); break;
+        case 'mom': interactMom(); break;
+        case 'tablet': interactTablet(); break;
+        case 'penguin': interactPenguin(); break;
+        case 'apple': interactApple(); break;
+        case 'juice': interactJuice(); break;
+        case 'fridge': interactFridge(); break;
+        case 'tv': interactTv(); break;
+        case 'pc': interactPc(); break;
+        case 'snack': interactSnack(); break;
+        case 'sofa': interactSofa(); break;
+        case 'plant': interactPlant(); break;
+        case 'coffee_table': interactCoffeeTable(); break;
+        case 'hall_cabinet': interactHallCabinet(); break;
+        case 'bookshelf': interactBookshelf(); break;
+        case 'dresser': interactDresser(); break;
+        case 'wardrobe': interactWardrobe(); break;
+        case 'toy_box': interactToyBox(); break;
+        case 'mom_bed':
+          if (state.flags.momDefeated && !state.flags.gotTablet) interactTablet();
+          else interactMom();
+          break;
+        case 'hero_bed': interactHeroBed(); break;
+        default: break;
+      }
+    }
+
+    function interactGian() {
+      if (!state.flags.charlieAppeared) return;
+      if (state.flags.mosquitoDefeated) {
+        showDialogue([
+          { speaker: '阿東', portrait: 'gian_happy', text: '我看一下你們家有啥好吃的???' },
+        ]);
+        return;
+      }
+      showDialogue([
+        {
+          speaker: '阿東',
+          portrait: 'gian',
+          text: '有沒有回收物要給我的?',
+          choices: [
+            {
+              label: '當然沒有喔!',
+              cls: 'secondary',
+              action: () => {
+                showDialogue([
+                  {
+                    speaker: '阿東',
+                    portrait: 'gian',
+                    text: '臭醬! 黑史災!',
+                    choices: [
+                      {
+                        label: '等我唷!',
+                        cls: 'success',
+                        action: () => { startBattle('adong'); },
+                      },
+                      {
+                        label: '逃跑!',
+                        cls: 'secondary',
+                        action: () => {
+                          showDialogue([
+                            { speaker: '阿東', portrait: 'gian', text: '唉! 你要去哪裡....?' },
+                          ]);
+                        },
+                      },
+                    ],
+                  },
+                ]);
+              },
+            },
+          ],
+        },
+      ]);
+    }
+
+    function interactShubi() {
+      if (state.flags.shubiStage === 0) {
+        showDialogue([
+          {
+            speaker: '鼠逼',
+            portrait: 'shubi',
+            text: '想要得到我的幫助嗎? 先陪我跳支搞笑舞吧!',
+            choices: [
+              { label: '💃 答應吧', cls: 'success', action: () => { openDanceVideo('first'); } },
+              {
+                label: '🙄 不答應',
+                cls: 'secondary',
+                action: () => {
+                  showDialogue([
+                    { speaker: '鼠逼', portrait: 'shubi', text: '切~再考慮一下，不然你會後悔喔!' },
+                  ]);
+                },
+              },
+            ],
+          },
+        ]);
+        return;
+      }
+      if (state.flags.shubiStage === 1) {
+        showDialogue([
+          {
+            speaker: '鼠逼',
+            portrait: 'shubi',
+            text: '哈哈! 想要看平板喔? 先陪我跳支搞笑舞吧!',
+            choices: [
+              { label: '💃 答應吧', cls: 'success', action: () => { openDanceVideo('second'); } },
+              {
+                label: '🙄 不答應',
+                cls: 'secondary',
+                action: () => {
+                  showDialogue([
+                    { speaker: '鼠逼', portrait: 'shubi', text: '切~再考慮一下，不然你會後悔喔!' },
+                  ]);
+                },
+              },
+            ],
+          },
+        ]);
+        return;
+      }
+      showDialogue([
+        {
+          speaker: '鼠逼',
+          portrait: 'shubi_laugh',
+          text: state.flags.mosquitoDefeated
+            ? '幹得漂亮～你跟阿東都搞定啦！有空再一起跳搞笑舞！'
+            : '快拿著寶特瓶去找神秘人吧！豬妞~',
+        },
+      ]);
+    }
+
+    function getCollectedCount() {
+      if (!state) return 0;
+      return [
+        state.flags.gotWatermelon,
+        state.flags.gotPenguin,
+        state.flags.gotSquishy,
+        state.flags.gotHomework,
+        state.flags.gotIdolCards,
+      ].filter(Boolean).length;
+    }
+
+    function interactDad() {
+      if (state.flags.gotBananaHint) {
+        const count = getCollectedCount();
+        if (count < 5) {
+          SFX.error();
+          showDialogue([
+            { speaker: '爸爸', portrait: 'dad_serious', text: '你東西還沒準備好，等下次吧!' },
+            { speaker: '肉猴醬', portrait: 'monkey_scared', text: '豬紐!>.<' },
+          ], () => {
+            showToast(`目前收集進度 ${count}/5，集滿後再來找爸爸吧！`);
+          });
+        } else {
+          SFX.win();
+          showDialogue([
+            { speaker: '爸爸', portrait: 'dad_wink', text: '你媽媽在拔毛，趁現在快去吧!' },
+            { speaker: '肉猴醬', portrait: 'monkey_happy', text: '感謝爸爸! :)' },
+          ], () => {
+            showStageClearEnding();
+          });
+        }
+        return;
+      }
+
+      if (!state.flags.dadGaveCoins) {
+        state.flags.dadGaveCoins = true;
+        state.player.coins += 30;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '爸爸', portrait: 'dad_wink', text: '噓！小聲點……爸在幫你把風！' },
+          { speaker: '爸爸', portrait: 'dad_wink', text: '這 30 個香蕉幣偷偷拿著，千萬別跟媽媽說是我給的！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🍌 香蕉幣 +30' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '爸爸', portrait: 'dad', text: '加油喔！爸假裝在看門，絕對沒看見你偷溜！' },
+        ]);
+      }
+    }
+
+    function interactMom() {
+      if (state.flags.momDefeated) {
+        showDialogue([
+          {
+            speaker: '媽媽',
+            portrait: 'mom_sleep',
+            sfx: 'snore',
+            text: '呼嚕……呼嚕……（睡得超香，快去拿平板回主角床吧！）',
+          },
+        ]);
+        return;
+      }
+      if (!(state.flags.metGian && state.flags.metShubi)) {
+        showDialogue([
+          {
+            speaker: '媽媽',
+            portrait: 'mom_angry',
+            sfx: 'roar',
+            text: '誰準你闖進我房間的？！零食全被你吃光還不反省！',
+          },
+        ], () => {
+          startBattle('mom_oneshot');
+        });
+        return;
+      }
+      if (state.flags.momStage === 0) {
+        showDialogue([
+          {
+            speaker: '媽媽',
+            portrait: 'mom_sleep',
+            sfx: 'snore',
+            text: '呼嚕……呼嚕……（老佛爺竟然睡著了！要躡手躡腳去拿平板嗎？）',
+            choices: [
+              { label: '🤫 偷偷摸過去（第 1 戰）', cls: 'primary', action: () => startBattle('mom_sleep1') },
+              { label: '💦 先退後一下', cls: 'secondary', action: () => {} },
+            ],
+          },
+        ]);
+      } else {
+        showDialogue([
+          {
+            speaker: '媽媽',
+            portrait: 'mom_sleep',
+            sfx: 'snore',
+            text: '唔……呼嚕……（只差最後一步就能拿到平板了！）',
+            choices: [
+              { label: '🤫 再戰一場搶平板！（第 2 戰）', cls: 'primary', action: () => startBattle('mom_sleep2') },
+              { label: '💦 先喘口氣', cls: 'secondary', action: () => {} },
+            ],
+          },
+        ]);
+      }
+    }
+
+    function interactTablet() {
+      if (!state.flags.momDefeated) {
+        interactMom();
+        return;
+      }
+      if (!state.flags.gotTablet) {
+        state.flags.gotTablet = true;
+        SFX.item();
+        showToast('📱 偷拿到平板電腦了！快回主角床！');
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '耶斯！！神祕平板到手了！！' },
+          { speaker: '肉猴醬', portrait: 'monkey_sneaky', text: '快點溜回「主角床」，蓋上棉被偷偷查能吃飽的食物吧！' },
+        ]);
+      } else {
+        showToast('平板已經在手上了，快回主角床躲被窩！');
+      }
+    }
+
+    function interactPenguin() {
+      if (state.flags.gotPenguin) return;
+      state.flags.gotPenguin = true;
+      addItem('penguin', 1);
+      SFX.item();
+      updateHUD();
+      showToast('🐧 獲得收集道具：企鵝玩偶！');
+      showDialogue([
+        { speaker: '肉猴醬', portrait: 'monkey_happy', text: '啊！是我的企鵝玩偶！抱著牠更有勇氣冒險了～' },
+        { speaker: '系統', portrait: 'item', text: '獲得：🐧 企鵝玩偶' },
+      ]);
+    }
+
+    function interactApple() {
+      if (state.flags.gotApple) return;
+      state.flags.gotApple = true;
+      addItem('apple', 1);
+      SFX.item();
+      showToast('🍎 獲得：紅蘋果！');
+      showDialogue([
+        { speaker: '肉猴醬', portrait: 'monkey_happy', text: '咦？廚房地板角落滾了一顆洗乾淨的紅蘋果！' },
+        { speaker: '系統', portrait: 'item', text: '獲得：🍎 紅蘋果 ×1' },
+      ]);
+    }
+
+    function interactJuice() {
+      if (state.flags.gotJuice) return;
+      state.flags.gotJuice = true;
+      addItem('juice', 1);
+      SFX.item();
+      showToast('🧃 獲得：蘋果汁！');
+      showDialogue([
+        { speaker: '肉猴醬', portrait: 'monkey_happy', text: '誰忘在電腦房角落的冰涼蘋果汁？賺到啦～' },
+        { speaker: '系統', portrait: 'item', text: '獲得：🧃 蘋果汁 ×1' },
+      ]);
+    }
+
+    function interactFridge() {
+      if (!state.flags.gotWatermelon) {
+        state.flags.gotWatermelon = true;
+        addItem('watermelon', 1);
+        SFX.item();
+        updateHUD();
+        showToast('🍉 獲得收集道具：西瓜！');
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '冰箱最底層竟然藏著一塊大西瓜！！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🍉 西瓜' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '剩下的只有冰開水跟半顆檸檬……連醬油都沒有好吃的。' },
+        ]);
+      }
+    }
+
+    function interactTv() {
+      if (!state.flags.gotSquishy) {
+        state.flags.gotSquishy = true;
+        addItem('squishy', 1);
+        SFX.item();
+        updateHUD();
+        showToast('🐾 獲得收集道具：捏捏樂！');
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '在電視櫃抽屜翻到超療癒的「捏捏樂」！啾啾～' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🐾 捏捏樂' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '電視正在重播美食節目……害我肚子更餓了啦！' },
+        ]);
+      }
+    }
+
+    function interactPc() {
+      if (!state.flags.gotHomework) {
+        state.flags.gotHomework = true;
+        addItem('homework', 1);
+        SFX.item();
+        updateHUD();
+        showToast('📝 獲得收集道具：作業！');
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_scared', text: '咦？電腦桌上怎麼有一本還沒寫完的「作業」……先收進背包假裝沒看到。' },
+          { speaker: '系統', portrait: 'item', text: '獲得：📝 作業' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '電腦螢幕是鎖住的，密碼猜了三次還是錯……' },
+        ]);
+      }
+    }
+
+    function interactSnack() {
+      if (!state.flags.searchedSnack) {
+        state.flags.searchedSnack = true;
+        addItem('onigiri', 1);
+        state.player.coins += 10;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '零食櫃幾乎都是空袋子……等等！最深處有吃剩的御飯糰跟 10 個香蕉幣！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🍙 吃剩的御飯糰 ×1、🍌 香蕉幣 +10' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '連海苔屑都被我舔乾淨了……' },
+        ]);
+      }
+    }
+
+    function interactSofa() {
+      if (!state.flags.searchedSofa) {
+        state.flags.searchedSofa = true;
+        addItem('earplugs', 1);
+        state.player.coins += 15;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '摸摸沙發縫隙……挖到 15 個香蕉幣跟一副噪音耳塞！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🎧 噪音耳塞 ×1、🍌 香蕉幣 +15' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '沙發軟綿綿的……不行，肚子太餓睡不著！' },
+        ]);
+      }
+    }
+
+    function interactPlant() {
+      if (!state.flags.gotPlant) {
+        state.flags.gotPlant = true;
+        addItem('candy', 1);
+        state.player.coins += 20;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '翻開盆栽底盤……竟然藏著 20 個香蕉幣跟一顆檸檬糖！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🍋 檸檬糖 ×1、🍌 香蕉幣 +20' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '綠油油的小盆栽，可惜葉子不能拿來炒菜吃。' },
+        ]);
+      }
+    }
+
+    function interactCoffeeTable() {
+      if (!state.flags.gotCoffeeTable) {
+        state.flags.gotCoffeeTable = true;
+        addItem('cookie', 2);
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '茶几桌墊底下發現了兩塊香噴噴的奶油餅乾！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🍪 奶油餅乾 ×2' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '茶几空空如也，連餅乾屑都吃光了。' },
+        ]);
+      }
+    }
+
+    function interactHallCabinet() {
+      if (!state.flags.gotHallCabinet) {
+        state.flags.gotHallCabinet = true;
+        addItem('baguette', 1);
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '雜物櫃抽屜裡面放著一根硬梆梆的法國麵包！拿來充飢剛好！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🥖 法國麵包 ×1' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '裡面只剩舊帳單跟發票……' },
+        ]);
+      }
+    }
+
+    function interactBookshelf() {
+      if (!state.flags.gotBookshelf) {
+        state.flags.gotBookshelf = true;
+        addItem('chips', 1);
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_sneaky', text: '漫畫書後面竟然藏著鼠逼偷藏的洋芋片！嘿嘿不客氣啦！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🥔 洋芋片 ×1' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '書櫃上擺滿了百科全書，但沒有寫「怎麼吃飽」。' },
+        ]);
+      }
+    }
+
+    function interactDresser() {
+      if (!state.flags.gotDresser) {
+        state.flags.gotDresser = true;
+        addItem('can', 1);
+        state.player.coins += 20;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_sneaky', text: '偷偷拉開化妝台小抽屜……有鐵鋁罐跟 20 個香蕉幣！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🥫 鐵鋁罐 ×1、🍌 香蕉幣 +20' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_scared', text: '再翻下去媽媽醒來一定會發火，快閃！' },
+        ]);
+      }
+    }
+
+    function interactWardrobe() {
+      if (!state.flags.gotWardrobe) {
+        state.flags.gotWardrobe = true;
+        addItem('drink', 1);
+        state.player.coins += 25;
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '衣櫃外套口袋裡翻到運動飲料跟 25 個香蕉幣！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🥤 運動飲料 ×1、🍌 香蕉幣 +25' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '剩下都是穿過的黃色睡衣跟襪子。' },
+        ]);
+      }
+    }
+
+    function interactToyBox() {
+      if (!state.flags.gotToyBox) {
+        state.flags.gotToyBox = true;
+        addItem('milktea', 1);
+        SFX.item();
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '玩具箱最底下竟然藏著一罐麥香奶茶！太幸運啦！' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🥛 麥香奶茶 ×1' },
+        ]);
+      } else {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey', text: '裡面只剩積木跟貼紙，沒有吃的了。' },
+        ]);
+      }
+    }
+
+    function interactHeroBed() {
+      if (!state.flags.gotTablet) {
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_tired', text: '好想躲進棉被……但還沒拿到「平板電腦」，先去家裡找找看吧！' },
+        ]);
+        return;
+      }
+      openTablet();
+    }
+
+    // =====================================================
+    // 媽媽攻擊 4 秒影片播放（直式 3:4，支援 assets/mom_attack.mp4，失敗退回動畫）
+    // =====================================================
+    function playMomAttackVideo(moveName, onDone) {
+      clearMomAttackVideo();
+      const v = byId('mom-attack-video-el');
+      const ph = byId('mom-attack-placeholder');
+      const titleEl = byId('mom-attack-title');
+      const moveEl = byId('mom-attack-move-text');
+      const timerEl = byId('mom-attack-timer');
+      const barEl = byId('mom-attack-bar');
+
+      if (titleEl) titleEl.textContent = moveName ? `😡 ${moveName}` : '😡 媽媽發動攻擊！';
+      if (moveEl) moveEl.textContent = moveName || '媽媽暴走中！';
+      if (timerEl) timerEl.textContent = '4.0s';
+      if (barEl) barEl.style.width = '100%';
+
+      // 暫停背景戰鬥音樂，讓攻擊影片聲音清楚播放
+      BGM.pause();
+
+      if (v && ph) {
+        v.style.display = 'none';
+        ph.style.display = 'flex';
+        const src = ASSETS.video.momAttack;
+        if (src && v.dataset.failed !== '1') {
+          if (!v.dataset.bound) {
+            v.dataset.bound = '1';
+            const showVideo = () => {
+              if (v.dataset.failed === '1') return;
+              v.style.display = 'block';
+              ph.style.display = 'none';
+            };
+            v.addEventListener('loadedmetadata', showVideo);
+            v.addEventListener('loadeddata', showVideo);
+            v.addEventListener('playing', showVideo);
+            v.addEventListener('error', () => {
+              v.dataset.failed = '1';
+              v.style.display = 'none';
+              ph.style.display = 'flex';
+            });
+            v.src = src;
+          } else if (v.readyState >= 1) {
+            v.style.display = 'block';
+            ph.style.display = 'none';
+          }
+          try {
+            v.muted = false;
+            v.currentTime = 0;
+            const p = v.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                // 若手機瀏覽器阻擋有聲播放，自動改靜音重試一次
+                try {
+                  v.muted = true;
+                  const p2 = v.play();
+                  if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+                } catch (_) {}
+              });
+            }
+          } catch (_) {}
+        }
+      }
+
+      openModal('mom-attack-overlay');
+
+      const durationMs = 4000;
+      const startAt = performance.now();
+      let finished = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearMomAttackVideo();
+        if (state && state.mode === 'battle' && state.battle && !state.battle.defeated) {
+          BGM.play('battle');
+        }
+        if (typeof onDone === 'function') onDone();
+      };
+
+      momAttackTickTimer = setInterval(() => {
+        const elapsed = performance.now() - startAt;
+        const remain = Math.max(0, durationMs - elapsed);
+        if (timerEl) timerEl.textContent = `${(remain / 1000).toFixed(1)}s`;
+        if (barEl) barEl.style.width = `${Math.max(0, (remain / durationMs) * 100)}%`;
+        if (elapsed >= durationMs) finish();
+      }, 80);
+
+      momAttackEndTimer = setTimeout(finish, durationMs);
+    }
+
+    // =====================================================
+    // 搞笑舞影片視窗（支援 assets/dance.mp4，失敗退回卡通動畫）
+    // =====================================================
+    function syncDanceVideoUI(shouldPlay = false) {
+      const v = byId('dance-video-el');
+      const ph = byId('dance-placeholder');
+      if (!v || !ph) return;
+
+      v.style.display = 'none';
+      ph.style.display = 'flex';
+
+      const src = ASSETS.video.dance;
+      if (!src) return;
+
+      if (v.dataset.failed === '1') return;
+      if (!v.dataset.bound) {
+        v.dataset.bound = '1';
+        v.addEventListener('loadedmetadata', () => {
+          v.style.display = 'block';
+          ph.style.display = 'none';
+        });
+        v.addEventListener('error', () => {
+          v.dataset.failed = '1';
+          v.style.display = 'none';
+          ph.style.display = 'flex';
+        });
+        v.src = src;
+      } else if (v.readyState >= 1) {
+        v.style.display = 'block';
+        ph.style.display = 'none';
+      }
+
+      if (shouldPlay && v.dataset.failed !== '1') {
+        try {
+          v.currentTime = 0;
+          const p = v.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function openDanceVideo(stageTag) {
+      clearDanceTimer();
+      releaseAllDirs();
+      BGM.pause();
+      state.mode = 'video';
+      const requireWait = stageTag === 'first' || stageTag === 'second';
+      const doneBtn = byId('dance-done-btn');
+
+      if (doneBtn) {
+        if (requireWait) {
+          danceBtnRemain = 5;
+          doneBtn.disabled = true;
+          doneBtn.textContent = `⏳ 跳完了！（${danceBtnRemain}秒）`;
+          danceBtnTimer = setInterval(() => {
+            danceBtnRemain--;
+            if (danceBtnRemain <= 0) {
+              clearDanceTimer();
+              doneBtn.disabled = false;
+              doneBtn.textContent = '✅ 跳完了！';
+            } else {
+              doneBtn.textContent = `⏳ 跳完了！（${danceBtnRemain}秒）`;
+            }
+          }, 1000);
+        } else {
+          danceBtnRemain = 0;
+          doneBtn.disabled = false;
+          doneBtn.textContent = '✅ 跳完了！';
+        }
+      }
+
+      state.videoCallback = () => {
+        if (stageTag === 'first') {
+          state.flags.shubiStage = 1;
+          state.flags.gotShubiSkill = true;
+          addItem('boba', 1);
+          SFX.item();
+          showToast('✨ 得到「鼠逼捨身相助」技能！');
+          showDialogue([
+            { speaker: '系統', portrait: 'item', text: '獲得：「🐭 鼠逼捨身相助」技能、🧋 珍珠奶茶 ×1' },
+            { speaker: '鼠逼', portrait: 'shubi_laugh', text: '哈哈哈跳得超好笑！好啦守信用～有危險隨時CALL我！' },
+          ]);
+        } else if (stageTag === 'second') {
+          state.flags.shubiStage = 2;
+          state.flags.charlieAppeared = true;
+          state.flags.metShubi = true;
+          addItem('bottle', 1);
+          SFX.item();
+          showToast('✨ 神秘人登場！「阿東」出現了！');
+          showDialogue([
+            { speaker: '系統', portrait: 'item', text: '神秘人登場！獲得：🧴 寶特瓶' },
+            { speaker: '鼠逼', portrait: 'shubi_laugh', text: '哈哈哈跳得超好笑！去找神秘人吧！豬妞~' },
+            { speaker: '肉猴醬', portrait: 'monkey_scared', text: '神秘人???' },
+          ]);
+        }
+      };
+      syncDanceVideoUI(true);
+      openModal('video-overlay');
+    }
+
+    function finishDanceVideo() {
+      if (danceBtnRemain > 0) return;
+      clearDanceTimer();
+      const v = byId('dance-video-el');
+      if (v) {
+        try {
+          v.pause();
+          if (v.readyState >= 1) v.currentTime = 0;
+        } catch (_) {}
+      }
+      closeModal('video-overlay');
+      state.mode = 'explore';
+      BGM.play('explore');
+      const cb = state.videoCallback;
+      state.videoCallback = null;
+      if (typeof cb === 'function') cb();
+    }
+
+    // =====================================================
+    // 回合制搞笑戰鬥系統（含戰敗停留「離開」與媽媽 4 秒攻擊影片）
+    // =====================================================
+    function isMomBattleId(enemyId) {
+      return enemyId === 'mom_oneshot' || enemyId === 'mom_sleep1' || enemyId === 'mom_sleep2';
+    }
+
+    function getBattleIdleHeroPortrait() {
+      if (!state) return 'monkey';
+      const hpPct = (state.player.hp / state.player.maxHp) * 100;
+      const spPct = (state.player.sp / state.player.maxSp) * 100;
+      return (hpPct < 50 || spPct < 50) ? 'monkey_tired' : 'monkey';
+    }
+
+    function startBattle(enemyId) {
+      const tpl = ENEMIES[enemyId];
+      if (!tpl) {
+        showToast('找不到敵人資料');
+        return;
+      }
+      clearBattleTimers();
+      releaseAllDirs();
+      state.path = [];
+      state.mode = 'battle';
+      state.battle = {
+        enemy: Object.assign({}, tpl, { moves: tpl.moves.slice() }),
+        heroPortrait: tpl.oneshot ? 'monkey_scared' : getBattleIdleHeroPortrait(),
+        enemyPortrait: tpl.portrait,
+        hp: tpl.maxHp,
+        turn: 1,
+        busy: false,
+        defeated: false,
+        defeatReason: null,
+        guarding: false,
+        shield: false,
+        stunEnemy: 0,
+        atkDown: 0,
+        invincible: false,
+        redLightTriggered: false,
+        redLightActive: false,
+        redLightCount: 3,
+        recycleHitCount: 0,
+      };
+      if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.remove('show');
+      if (byId('battle-cmds')) byId('battle-cmds').style.display = 'grid';
+
+      BGM.play('battle', true);
+
+      if (enemyId === 'mom_sleep1' || enemyId === 'mom_sleep2') {
+        SFX.snore();
+      }
+      toggleBattleSub(null);
+      updateBattleUI();
+      byId('battle-log').textContent = `遭遇了「${tpl.name}」！`;
+      openModal('battle-overlay');
+
+      // 媽媽尚未睡著：先播 4 秒攻擊影片，再觸發 9999 秒殺並停留在「離開」畫面
+      if (tpl.oneshot) {
+        state.battle.busy = true;
+        updateBattleUI();
+        scheduleBattle(() => momInstantKill(), 450);
+      }
+    }
+
+    function momInstantKill() {
+      const b = state.battle;
+      if (!b || b.defeated) return;
+      const move = b.enemy.moves[0];
+      b.enemyPortrait = 'mom_angry';
+      b.heroPortrait = 'monkey_scared';
+      updateBattleUI();
+      playMomAttackVideo(move.name, () => {
+        if (!state || !state.battle || state.battle.defeated) return;
+        SFX.roar();
+        haptic(60);
+        state.player.hp = 0;
+        b.enemyPortrait = 'mom_angry';
+        b.heroPortrait = 'monkey_scared';
+        triggerShake('battle-hero-avatar');
+        byId('battle-log').textContent = `${move.msg}（點擊下方「離開」回到沙發）`;
+        enterBattleDefeatState('mom_oneshot');
+      });
+    }
+
+    // 停留在戰鬥畫面並顯示「離開」按鈕
+    function enterBattleDefeatState(reason) {
+      const b = state.battle;
+      if (!b) return;
+      clearBattleTimers();
+      BGM.stop();
+      b.busy = true;
+      b.defeated = true;
+      b.defeatReason = reason || b.enemy.id;
+      b.redLightActive = false;
+      b.invincible = false;
+
+      if (byId('battle-sub-skill')) byId('battle-sub-skill').classList.remove('show');
+      if (byId('battle-sub-item')) byId('battle-sub-item').classList.remove('show');
+      if (byId('battle-cmds')) byId('battle-cmds').style.display = 'none';
+      if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.add('show');
+      updateBattleUI();
+    }
+
+    // 點擊「離開」：回到沙發初始點（阿東戰敗回滿 100%，其餘 60%）
+    function leaveBattleAfterDefeat() {
+      if (!state || !state.battle || !state.battle.defeated) return;
+      const reason = state.battle.defeatReason;
+      SFX.click();
+      clearBattleTimers();
+      closeModal('battle-overlay');
+      if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.remove('show');
+      if (byId('battle-cmds')) byId('battle-cmds').style.display = 'grid';
+
+      state.battle = null;
+      state.player.x = SPAWN_POS.x;
+      state.player.y = SPAWN_POS.y;
+      state.path = [];
+      const restoreRatio = reason === 'adong' ? 1 : 0.6;
+      state.player.hp = Math.round(state.player.maxHp * restoreRatio);
+      state.player.sp = Math.round(state.player.maxSp * restoreRatio);
+      state.tiredToastShown = false;
+      state.mode = 'explore';
+      updateHUD();
+      BGM.play('explore');
+
+      let text = '嗚哇……被揍得暈頭轉向，先回沙發休息一下吧！';
+      if (reason === 'adong') {
+        text = '哇! 阿東，我錯了不要呸我!!!';
+      } else if (reason === 'mom_oneshot') {
+        text = '嗚哇……媽媽現在太可怕了，根本打不贏！先在家裡四處逛逛變強再來吧！';
+      } else if (reason === 'mosquito') {
+        text = '嗚哇……被三斑家蚊叮到沒力氣了，先回沙發休息一下再挑戰吧！';
+      } else if (reason === 'mom_redlight') {
+        text = '嗚哇……被「123木頭人」秒殺了！下次媽媽發動必殺技倒數時，一定要快點用「鼠逼捨身相助」反擊！';
+      }
+      showDialogue([
+        { speaker: '肉猴醬', portrait: 'monkey_scared', text },
+      ]);
+    }
+
+    function updateBattleUI() {
+      const b = state.battle;
+      if (!b) return;
+      const eDef = PORTRAITS[b.enemyPortrait || b.enemy.portrait] || PORTRAITS.item;
+      setAvatarElement(byId('battle-enemy-avatar'), eDef.img, eDef.emoji);
+      if (byId('battle-enemy-name')) {
+        byId('battle-enemy-name').textContent = b.invincible ? `${b.enemy.name}（無敵）` : b.enemy.name;
+      }
+
+      const ePct = Math.max(0, Math.min(100, Math.round((b.hp / b.enemy.maxHp) * 100)));
+      if (byId('battle-enemy-hp')) byId('battle-enemy-hp').style.width = `${ePct}%`;
+      if (byId('battle-enemy-hp-text')) {
+        byId('battle-enemy-hp-text').textContent = b.invincible ? `無敵 ${ePct}%` : `${ePct}%`;
+      }
+
+      const hDef = PORTRAITS[b.heroPortrait || 'monkey'] || PORTRAITS.monkey;
+      setAvatarElement(byId('battle-hero-avatar'), hDef.img, hDef.emoji);
+      const hPct = Math.max(0, Math.min(100, Math.round((state.player.hp / state.player.maxHp) * 100)));
+      const sPct = Math.max(0, Math.min(100, Math.round((state.player.sp / state.player.maxSp) * 100)));
+      if (byId('battle-hero-hp')) byId('battle-hero-hp').style.width = `${hPct}%`;
+      if (byId('battle-hero-hp-text')) byId('battle-hero-hp-text').textContent = `${hPct}%`;
+      if (byId('battle-hero-sp-text')) byId('battle-hero-sp-text').textContent = `${sPct}%`;
+
+      const warn = byId('battle-warn');
+      if (warn) {
+        let warnText = '';
+        let isCritical = false;
+        if (b.defeated) {
+          warnText = '💥 戰鬥失敗！請點擊下方「離開」回到沙發';
+          isCritical = false;
+        } else if (b.redLightActive) {
+          warnText = `🛡️ 媽媽無敵！「123木頭人」倒數 ${b.redLightCount}！快用「鼠逼捨身相助」反擊！`;
+          isCritical = true;
+        } else if (b.enemy.oneshot) {
+          warnText = b.enemy.warn || '';
+        }
+        warn.textContent = warnText;
+        warn.classList.toggle('show', !!warnText);
+        warn.classList.toggle('critical', isCritical);
+      }
+
+      const skillMenuBtn = document.querySelector('#battle-cmds .cmd-btn.skill');
+      if (skillMenuBtn) skillMenuBtn.classList.toggle('urgent-pulse', !!b.redLightActive);
+
+      const shubiBtn = byId('skill-btn-shubi');
+      if (shubiBtn) {
+        if (b.redLightActive && state.flags.gotShubiSkill) {
+          shubiBtn.disabled = false;
+          shubiBtn.textContent = '🔥 🐭 鼠逼捨身相助（緊急反擊・免費！）';
+          shubiBtn.classList.add('urgent-pulse');
+        } else {
+          shubiBtn.classList.remove('urgent-pulse');
+        }
+      }
+
+      document.querySelectorAll('#battle-cmds .cmd-btn').forEach((btn) => {
+        btn.disabled = !!b.busy;
+      });
+      if (byId('battle-leave-btn')) {
+        byId('battle-leave-btn').disabled = false;
+      }
+      updateHUD();
+    }
+
+    function toggleBattleSub(which) {
+      const b = state.battle;
+      if (b && (b.busy || b.defeated) && which) return;
+      const cmds = byId('battle-cmds');
+      const sk = byId('battle-sub-skill');
+      const it = byId('battle-sub-item');
+      if (cmds) cmds.style.display = b && b.defeated ? 'none' : 'grid';
+      if (sk) sk.classList.remove('show');
+      if (it) it.classList.remove('show');
+
+      if (which === 'skill' && cmds && sk) {
+        const shubiBtn = byId('skill-btn-shubi');
+        if (shubiBtn) {
+          const unlocked = !!state.flags.gotShubiSkill;
+          if (b && b.redLightActive && unlocked) {
+            shubiBtn.disabled = false;
+            shubiBtn.textContent = '🔥 🐭 鼠逼捨身相助（緊急反擊・免費！）';
+            shubiBtn.classList.add('urgent-pulse');
+          } else {
+            shubiBtn.disabled = !unlocked;
+            shubiBtn.classList.remove('urgent-pulse');
+            shubiBtn.textContent = unlocked
+              ? '🐭 鼠逼捨身相助（活力 30%｜減傷護盾+吐槽）'
+              : '🔒 鼠逼捨身相助（尚未獲得）';
+          }
+        }
+        cmds.style.display = 'none';
+        sk.classList.add('show');
+      } else if (which === 'item' && cmds && it) {
+        renderBattleItems();
+        cmds.style.display = 'none';
+        it.classList.add('show');
+      }
+    }
+
+    function renderBattleItems() {
+      const box = byId('battle-item-list');
+      const entries = Object.entries(state.inventory).filter(([k, qty]) => qty > 0 && ITEM_DEFS[k] && ITEM_DEFS[k].consumable);
+      if (!entries.length) {
+        box.innerHTML = `<div style="font-size:13px;font-weight:800;color:#868e96;text-align:center;padding:8px;">背包裡沒有戰鬥道具</div>`;
+        return;
+      }
+      box.innerHTML = entries.map(([k, qty]) => {
+        const d = ITEM_DEFS[k];
+        return `
+          <div class="item-row">
+            <div>
+              <div class="item-name">${d.emoji} ${d.name}${d.reusable ? '' : ` ×${qty}`}</div>
+              <div class="item-desc">${d.desc}</div>
+            </div>
+            <button class="mini-btn" onclick="battleUseItem('${k}')">${k === 'swatter' ? '揮拍' : '使用'}</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkMomRedLight(b) {
+      if (!b || b.redLightTriggered) return false;
+      if (b.enemy.id !== 'mom_sleep1' && b.enemy.id !== 'mom_sleep2') return false;
+      const threshold = Math.max(1, Math.round(b.enemy.maxHp * 0.2));
+      if (b.hp <= threshold) {
+        b.hp = threshold;
+        triggerMomRedLight(b);
+        return true;
+      }
+      return false;
+    }
+
+    function triggerMomRedLight(b) {
+      clearBattleTimers();
+      b.redLightTriggered = true;
+      b.redLightActive = true;
+      b.invincible = true;
+      b.redLightCount = 3;
+      b.busy = false;
+      b.enemyPortrait = 'mom_angry';
+      b.heroPortrait = 'monkey_scared';
+
+      SFX.roar();
+      haptic(45);
+      triggerShake('battle-enemy-avatar');
+      byId('battle-log').textContent = '媽媽發動必殺技「123木頭人」進入無敵狀態！快按「✨ 絕技 → 🐭 鼠逼捨身相助」反擊！';
+      updateBattleUI();
+
+      redLightTimer = setInterval(() => {
+        if (!state || state.mode !== 'battle' || !state.battle || !state.battle.redLightActive) {
+          clearRedLightTimer();
+          return;
+        }
+        const curB = state.battle;
+        curB.redLightCount--;
+        if (curB.redLightCount <= 0) {
+          clearRedLightTimer();
+          momRedLightKill();
+        } else {
+          SafeAudio.tone(curB.redLightCount === 1 ? 880 : 660, 0.14, 'square', 0.12, 0);
+          haptic(25);
+          updateBattleUI();
+        }
+      }, 2000);
+    }
+
+    function momRedLightKill() {
+      const b = state.battle;
+      if (!b || b.defeated) return;
+      b.redLightActive = false;
+      b.busy = true;
+      b.enemyPortrait = 'mom_angry';
+      b.heroPortrait = 'monkey_scared';
+      updateBattleUI();
+      playMomAttackVideo('123木頭人！必殺一擊！', () => {
+        if (!state || !state.battle || state.battle.defeated) return;
+        SFX.roar();
+        haptic(80);
+        state.player.hp = 0;
+        b.enemyPortrait = 'mom_angry';
+        b.heroPortrait = 'monkey_scared';
+        triggerShake('battle-hero-avatar');
+        byId('battle-log').textContent = '倒數結束！沒使用「鼠逼捨身相助」反擊，瞬間被媽媽「123木頭人」秒殺了！';
+        enterBattleDefeatState('mom_redlight');
+      });
+    }
+
+    function battleAct(type) {
+      const b = state.battle;
+      if (!b || b.busy || b.defeated) return;
+      SafeAudio.ensure();
+
+      if (type === 'flee') {
+        if (b.enemy.oneshot || b.redLightActive) {
+          showToast(b.redLightActive ? '被「123木頭人」定住了！快用「鼠逼捨身相助」反擊！' : '被媽媽鎖定了，逃不掉啦！');
+          return;
+        }
+        clearBattleTimers();
+        SFX.click();
+        closeModal('battle-overlay');
+        state.battle = null;
+        state.mode = 'explore';
+        BGM.play('explore');
+        checkTiredState(true);
+        showToast('🏃 肉猴醬三十六計走為上策！');
+        return;
+      }
+
+      if (b.redLightActive) {
+        SFX.error();
+        if (type === 'attack') {
+          byId('battle-log').textContent = '媽媽「123木頭人」無敵中！「裝傻」完全無效，快用「鼠逼捨身相助」反擊！';
+        } else {
+          byId('battle-log').textContent = '防禦擋不住「123木頭人」倒數！快按「✨ 絕技 → 鼠逼捨身相助」反擊！';
+        }
+        showToast('⚠️ 快用「鼠逼捨身相助」技能反擊！');
+        updateBattleUI();
+        return;
+      }
+
+      b.busy = true;
+      if (type === 'attack') {
+        b.heroPortrait = 'monkey_silly';
+        if (b.enemy.id === 'adong') {
+          const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+          b.hp = Math.max(0, b.hp - dmg);
+          SFX.hit();
+          haptic(16);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）';
+        } else if (b.enemy.id === 'mosquito') {
+          const dmg = Math.max(1, Math.round(b.enemy.maxHp * 0.1));
+          b.hp = Math.max(0, b.hp - dmg);
+          SFX.hit();
+          haptic(16);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = '肉猴醬使出「裝傻」！但三斑家蚊太靈活了，只造成 10% 傷害！';
+        } else {
+          const dmg = 14 + Math.floor(Math.random() * 8);
+          b.hp = Math.max(0, b.hp - dmg);
+          SFX.hit();
+          haptic(16);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = `肉猴醬使出「裝傻」！歪頭吐舌頭讓 ${b.enemy.name} 傻眼，造成 ${dmg} 傷害！`;
+        }
+      } else if (type === 'guard') {
+        b.guarding = true;
+        b.heroPortrait = 'monkey_scared';
+        state.player.sp = Math.min(state.player.maxSp, state.player.sp + 10);
+        SFX.click();
+        byId('battle-log').textContent = '肉猴醬抱頭縮成一顆球防禦！傷害大幅降低，並回復 20% 活力值！';
+      }
+
+      if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
+        b.enemyPortrait = 'mom_dizzy';
+      }
+      if (checkMomRedLight(b)) return;
+      updateBattleUI();
+      if (b.hp <= 0) {
+        scheduleBattle(battleVictory, 750);
+      } else {
+        scheduleBattle(enemyTurn, 850);
+      }
+    }
+
+    function battleSkill(sk) {
+      const b = state.battle;
+      if (!b || b.busy || b.defeated) return;
+      if (sk === 'shubi' && !state.flags.gotShubiSkill) {
+        showToast('尚未獲得「鼠逼捨身相助」技能！');
+        return;
+      }
+
+      if (sk === 'shubi' && b.redLightActive) {
+        SafeAudio.ensure();
+        clearBattleTimers();
+        b.redLightActive = false;
+        b.invincible = false;
+        b.hp = 0;
+        b.busy = true;
+        b.heroPortrait = 'shubi_hero';
+        b.enemyPortrait = 'mom_dizzy';
+        toggleBattleSub(null);
+        SFX.win();
+        haptic(45);
+        triggerShake('battle-enemy-avatar');
+        byId('battle-log').textContent = '「🐭 鼠逼捨身相助」成功反擊！打破「123木頭人」無敵狀態，媽媽血量歸零！';
+        updateBattleUI();
+        scheduleBattle(battleVictory, 1100);
+        return;
+      }
+
+      if (b.invincible) {
+        SFX.error();
+        byId('battle-log').textContent = '媽媽「123木頭人」無敵狀態中！這招無效，快用「鼠逼捨身相助」反擊！';
+        showToast('⚠️ 媽媽無敵中！快用「鼠逼捨身相助」反擊！');
+        return;
+      }
+
+      const cost = sk === 'eyes' ? 10 : sk === 'cuddle' ? 12 : 15;
+      if (state.player.sp < cost) {
+        showToast('活力值不足！');
+        return;
+      }
+      SafeAudio.ensure();
+      state.player.sp -= cost;
+      b.busy = true;
+      toggleBattleSub(null);
+
+      const isMosquito = b.enemy.id === 'mosquito';
+      const isAdong = b.enemy.id === 'adong';
+      const tenPct = Math.max(1, Math.round(b.enemy.maxHp * 0.1));
+      const onePct = Math.max(1, Math.round(b.enemy.maxHp * 0.01));
+
+      if (sk === 'eyes') {
+        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (12 + Math.floor(Math.random() * 6)));
+        b.hp = Math.max(0, b.hp - dmg);
+        if (!isAdong) {
+          b.stunEnemy = 1;
+          b.atkDown = 2;
+        }
+        b.heroPortrait = 'monkey_silly';
+        if (isMomBattleId(b.enemy.id)) b.enemyPortrait = 'mom_dizzy';
+        SFX.item();
+        triggerShake('battle-enemy-avatar');
+        byId('battle-log').textContent = isAdong
+          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+          : (isMosquito
+            ? '肉猴醬亮出「🥺 無辜大眼」！只造成 10% 傷害，但三斑家蚊呆住 1 回合！'
+            : `肉猴醬亮出「🥺 無辜大眼」！造成 ${dmg} 傷害，${b.enemy.name} 心軟發呆 1 回合！`);
+      } else if (sk === 'cuddle') {
+        const heal = 26;
+        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (16 + Math.floor(Math.random() * 6)));
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
+        b.hp = Math.max(0, b.hp - dmg);
+        b.heroPortrait = 'monkey_happy';
+        SFX.heal();
+        triggerShake('battle-enemy-avatar');
+        byId('battle-log').textContent = isAdong
+          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+          : (isMosquito
+            ? `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，但對三斑家蚊只造成 10% 傷害！`
+            : `肉猴醬發動「💖 瘋狂撒嬌」！回復 ${heal}% 飽足感，並造成 ${dmg} 爆擊傷害！`);
+      } else if (sk === 'shubi') {
+        const dmg = isAdong ? onePct : (isMosquito ? tenPct : (18 + Math.floor(Math.random() * 6)));
+        b.hp = Math.max(0, b.hp - dmg);
+        if (!isAdong) b.shield = true;
+        b.heroPortrait = 'shubi_hero';
+        SFX.win();
+        triggerShake('battle-enemy-avatar');
+        byId('battle-log').textContent = isAdong
+          ? '阿東：「你打阿公，呸呸胚!皮再癢喔!」（只造成 1% 傷害）'
+          : (isMosquito
+            ? '「🐭 鼠逼捨身相助」！幫你套上減傷護盾，但只對三斑家蚊造成 10% 傷害！'
+            : `「🐭 鼠逼捨身相助」！衝出來吐槽「好吵喔！」造成 ${dmg} 傷害並套上減傷護盾！`);
+      }
+
+      if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
+        b.enemyPortrait = 'mom_dizzy';
+      }
+      if (checkMomRedLight(b)) return;
+      updateBattleUI();
+      if (b.hp <= 0) {
+        scheduleBattle(battleVictory, 800);
+      } else {
+        scheduleBattle(enemyTurn, 900);
+      }
+    }
+
+    function battleUseItem(key) {
+      const b = state.battle;
+      if (!b || b.busy || b.defeated || !state.inventory[key]) return;
+      const d = ITEM_DEFS[key];
+
+      if (key === 'swatter' && b.invincible) {
+        SFX.error();
+        toggleBattleSub(null);
+        byId('battle-log').textContent = '媽媽「123木頭人」無敵中！電蚊拍無效，快用「鼠逼捨身相助」反擊！';
+        showToast('⚠️ 媽媽無敵中！快用「鼠逼捨身相助」反擊！');
+        return;
+      }
+
+      if (!d.reusable) state.inventory[key]--;
+
+      b.busy = true;
+      toggleBattleSub(null);
+
+      if (key === 'bottle' || key === 'can') {
+        if (b.enemy.id === 'adong') {
+          const dmg = Math.round(b.enemy.maxHp * 0.5);
+          b.hp = Math.max(0, b.hp - dmg);
+          b.recycleHitCount = (b.recycleHitCount || 0) + 1;
+          b.heroPortrait = 'monkey_happy';
+          b.enemyPortrait = 'gian_happy';
+          SFX.item();
+          haptic(30);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = b.recycleHitCount === 1
+            ? `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「還有嗎? 快一點喔!!」`
+            : `丟出「${d.emoji} ${d.name}」造成 50% 傷害！阿東：「對嘛! 這樣才是乖孫~~」`;
+          updateBattleUI();
+          if (b.hp <= 0) {
+            scheduleBattle(battleVictory, 950);
+          } else {
+            scheduleBattle(enemyTurn, 950);
+          }
+        } else {
+          SFX.click();
+          b.heroPortrait = 'monkey_silly';
+          byId('battle-log').textContent = `丟出了「${d.emoji} ${d.name}」……但對方好像不想要這個回收物。`;
+          updateBattleUI();
+          scheduleBattle(enemyTurn, 850);
+        }
+        return;
+      }
+
+      if (key === 'swatter') {
+        SFX.swat();
+        haptic(35);
+        b.heroPortrait = 'monkey_sneaky';
+        if (b.enemy.id === 'mosquito') {
+          const dmg = 55;
+          b.hp = Math.max(0, b.hp - dmg);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = `啪滋！！肉猴醬揮出「🏸 電蚊拍」精準命中！造成 ${dmg}% 超大量傷害！`;
+        } else {
+          const dmg = 5;
+          b.hp = Math.max(0, b.hp - dmg);
+          triggerShake('battle-enemy-avatar');
+          byId('battle-log').textContent = '揮了揮「🏸 電蚊拍」……這裡沒有蚊子啦，只造成了 5 點刮痧傷害！';
+        }
+        if (b.hp <= 0 && isMomBattleId(b.enemy.id)) {
+          b.enemyPortrait = 'mom_dizzy';
+        }
+        if (checkMomRedLight(b)) return;
+        updateBattleUI();
+        if (b.hp <= 0) {
+          scheduleBattle(battleVictory, 750);
+        } else {
+          scheduleBattle(enemyTurn, 850);
+        }
+        return;
+      }
+
+      if (d.healHp) state.player.hp = Math.min(state.player.maxHp, state.player.hp + d.healHp);
+      if (d.healSp) state.player.sp = Math.min(state.player.maxSp, state.player.sp + d.healSp);
+      if (key === 'earplugs') b.guarding = true;
+      b.heroPortrait = 'monkey_happy';
+      SFX.heal();
+      byId('battle-log').textContent = `使用「${d.emoji} ${d.name}」！狀態瞬間補起來了！`;
+      if (b.redLightActive) {
+        b.busy = false;
+        updateBattleUI();
+        return;
+      }
+      updateBattleUI();
+      scheduleBattle(enemyTurn, 850);
+    }
+
+    function applyEnemyMoveDamage(move) {
+      const b = state.battle;
+      if (!b || b.defeated) return;
+      let dmg = move.dmg[0] + Math.floor(Math.random() * (move.dmg[1] - move.dmg[0] + 1));
+      let spLoss = move.spDmg || 0;
+      let spLossPct = 0;
+
+      if (b.atkDown > 0) {
+        dmg = Math.round(dmg * 0.72);
+        b.atkDown--;
+      }
+      if (b.guarding) {
+        dmg = Math.max(2, Math.round(dmg * 0.45));
+        spLoss = Math.floor(spLoss * 0.5);
+      }
+      if (b.shield) {
+        dmg = Math.max(2, Math.round(dmg * 0.5));
+        b.shield = false;
+      }
+      b.guarding = false;
+
+      state.player.hp = Math.max(0, state.player.hp - dmg);
+      if (spLoss > 0) {
+        state.player.sp = Math.max(0, state.player.sp - spLoss);
+        spLossPct = Math.round((spLoss / state.player.maxSp) * 100);
+      }
+      if (isMomBattleId(b.enemy.id)) b.enemyPortrait = 'mom_angry';
+      b.heroPortrait = 'monkey_scared';
+      if (move.sfx && typeof SFX[move.sfx] === 'function') SFX[move.sfx]();
+      haptic(22);
+      triggerShake('battle-hero-avatar');
+      const penaltyText = spLossPct > 0
+        ? `（飽足感 -${dmg}%、活力值 -${spLossPct}%）`
+        : `（飽足感 -${dmg}%）`;
+      byId('battle-log').textContent = `${move.msg}${penaltyText}`;
+      b.turn++;
+
+      if (state.player.hp <= 0) {
+        enterBattleDefeatState(b.enemy.id);
+      } else {
+        updateBattleUI();
+        scheduleBattle(() => {
+          if (!state.battle || state.battle.redLightActive || state.battle.defeated) return;
+          state.battle.busy = false;
+          state.battle.enemyPortrait = state.battle.enemy.portrait;
+          state.battle.heroPortrait = getBattleIdleHeroPortrait();
+          updateBattleUI();
+        }, 650);
+      }
+    }
+
+    function enemyTurn() {
+      const b = state.battle;
+      if (!b || b.redLightActive || b.defeated) return;
+
+      if (b.stunEnemy > 0) {
+        b.stunEnemy--;
+        b.guarding = false;
+        b.turn++;
+        b.busy = false;
+        b.heroPortrait = getBattleIdleHeroPortrait();
+        b.enemyPortrait = isMomBattleId(b.enemy.id) ? 'mom_dizzy' : b.enemy.portrait;
+        byId('battle-log').textContent = `${b.enemy.name} 還在發呆愣住，這回合沒辦法攻擊！`;
+        updateBattleUI();
+        return;
+      }
+
+      const isCharge = b.enemy.chargeMove && b.enemy.chargeTurn && b.turn % b.enemy.chargeTurn === 0;
+      const move = isCharge
+        ? b.enemy.chargeMove
+        : b.enemy.moves[Math.floor(Math.random() * b.enemy.moves.length)];
+
+      // 媽媽戰鬥攻擊時，先顯示直式 3:4 的 4 秒攻擊影片
+      if (isMomBattleId(b.enemy.id)) {
+        b.enemyPortrait = 'mom_angry';
+        updateBattleUI();
+        playMomAttackVideo(move.name, () => applyEnemyMoveDamage(move));
+      } else {
+        applyEnemyMoveDamage(move);
+      }
+    }
+
+    function battleVictory() {
+      const b = state.battle;
+      if (!b) return;
+      const eid = b.enemy.id;
+      clearBattleTimers();
+      SFX.win();
+      closeModal('battle-overlay');
+      state.battle = null;
+      state.mode = 'explore';
+      BGM.play('explore');
+      checkTiredState(true);
+
+      if (eid === 'adong' || eid === 'mosquito') {
+        state.flags.metGian = true;
+        state.flags.mosquitoDefeated = true;
+        state.flags.gotIdolCards = true;
+        state.flags.gotPapaya = true;
+        addItem('idolCards', 5);
+        addItem('papaya', 1);
+        updateHUD();
+        const lines = [
+          { speaker: '阿東', portrait: 'gian_happy', text: '我看一下你們家有啥好吃的???' },
+          { speaker: '系統', portrait: 'item', text: '獲得：🃏 偶像卡片 ×5、🍈 木瓜 ×1' },
+        ];
+        if (isMomAsleep()) {
+          state.flags.snoreTriggeredOnce = true;
+          state.snoreTimer = 0;
+          lines.push({
+            speaker: '媽媽',
+            portrait: 'mom_sleep',
+            sfx: 'snore',
+            text: '呼嚕……呼嚕嚕……（媽媽房忽然傳來陣陣打呼聲！）',
+          });
+        }
+        showDialogue(lines);
+      } else if (eid === 'mom_sleep1') {
+        state.flags.momStage = 1;
+        state.player.sp = Math.min(state.player.maxSp, state.player.sp + 15);
+        updateHUD();
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_sneaky', text: '呼……媽媽翻身過去繼續睡了！再接再厲最後一場！' },
+          {
+            speaker: '系統',
+            portrait: 'item',
+            text: '媽媽進入半夢半醒狀態！',
+            choices: [
+              { label: '🤫 立刻進行第 2 戰！', cls: 'primary', action: () => startBattle('mom_sleep2') },
+              { label: '💦 先補個狀態', cls: 'secondary', action: () => {} },
+            ],
+          },
+        ]);
+      } else if (eid === 'mom_sleep2') {
+        state.flags.momDefeated = true;
+        updateHUD();
+        showToast('✨ 成功！快去媽媽床拿平板吧！');
+        showDialogue([
+          { speaker: '肉猴醬', portrait: 'monkey_happy', text: '成功啦！媽媽徹底熟睡了！快點擊發亮的「📱 平板電腦」帶走它！' },
+        ]);
+      }
+    }
+
+    // =====================================================
+    // 被窩平板互動介面（小紅書 / 抖音 AI 短劇 / YouTube 三頻道）
+    // =====================================================
+    function openTablet() {
+      releaseAllDirs();
+      state.mode = 'tablet';
+      SFX.click();
+      renderTabletHome();
+      openModal('tablet-overlay');
+    }
+
+    function closeTablet() {
+      SFX.click();
+      closeModal('tablet-overlay');
+      state.mode = 'explore';
+      checkTiredState(true);
+    }
+
+    function renderTabletHome() {
+      const v = state.tabletVisited;
+      const ytUnlocked = v.xhs && v.tiktok;
+      byId('tablet-screen').innerHTML = `
+        <div style="text-align:center;font-size:13px;font-weight:800;color:#ffe066;">
+          躲在棉被裡偷滑中……要點哪個 App 找吃飽的祕密？
+        </div>
+        <div class="app-grid">
+          <button class="app-icon-btn" onclick="openTabletApp('xhs')">
+            <div class="app-tile-wrap">
+              <div class="app-tile tile-xhs">小紅書</div>
+              ${v.xhs ? '<span class="app-status-badge done">✓</span>' : ''}
+            </div>
+            <span class="app-label">小紅書</span>
+          </button>
+          <button class="app-icon-btn" onclick="openTabletApp('tiktok')">
+            <div class="app-tile-wrap">
+              <div class="app-tile tile-tt">♪</div>
+              ${v.tiktok ? '<span class="app-status-badge done">✓</span>' : ''}
+            </div>
+            <span class="app-label">抖音</span>
+          </button>
+          <button class="app-icon-btn ${ytUnlocked ? '' : 'locked'}" onclick="openTabletApp('yt')">
+            <div class="app-tile-wrap">
+              <div class="app-tile tile-yt">▶</div>
+              ${!ytUnlocked ? '<span class="app-status-badge lock">🔒</span>' : (state.flags.gotBananaHint ? '<span class="app-status-badge done">✓</span>' : '')}
+            </div>
+            <span class="app-label">YouTube</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function openTabletApp(app) {
+      const scr = byId('tablet-screen');
+      if (app === 'xhs') {
+        SFX.click();
+        state.tabletVisited.xhs = true;
+        SFX.error();
+        scr.innerHTML = `
+          <div class="stamp-box shake">
+            <div style="font-size:38px;">🚫</div>
+            <div class="red-stamp">因國安疑慮，禁止使用</div>
+            <p style="font-size:13px;font-weight:800;color:#495057;margin:8px 0 0;">
+              肉猴醬：「欸！？才剛點開就被鎖住了！」
+            </p>
+          </div>
+        `;
+      } else if (app === 'tiktok') {
+        SFX.click();
+        state.tabletVisited.tiktok = true;
+        scr.innerHTML = `
+          <div style="font-size:13px;font-weight:900;color:#ffe066;text-align:center;">
+            推薦給你的全是 AI 短劇……
+          </div>
+          <div class="drama-grid">
+            ${AI_DRAMAS.map((d, i) => `
+              <button class="drama-card" onclick="showDramaJoke(${i})">
+                <span class="drama-badge">${d.badge}</span>
+                <span class="drama-emoji">${d.emoji}</span>
+                <span>${d.title}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (app === 'yt') {
+        if (!state.tabletVisited.xhs || !state.tabletVisited.tiktok) {
+          SFX.error();
+          const missing = [];
+          if (!state.tabletVisited.xhs) missing.push('小紅書');
+          if (!state.tabletVisited.tiktok) missing.push('抖音');
+          showToast(`🔒 先看過「${missing.join('、')}」才能點擊 YouTube 喔！`, 2600);
+          return;
+        }
+        SFX.click();
+        const v = state.tabletVisited;
+        const haohaoUnlocked = v.invest && v.xiaolu;
+        scr.innerHTML = `
+          <div style="font-size:14px;font-weight:900;color:#fff;text-align:center;">
+            ▶ YouTube 推薦頻道
+          </div>
+          <div class="yt-list">
+            <button class="yt-item" onclick="openYTChannel('invest')">
+              <div class="yt-avatar" style="background:#d0ebff;">📈</div>
+              <div style="flex:1;">
+                <div style="font-size:15px;font-weight:900;">投資嗨什麼 ${v.invest ? '<span style="color:#2b8a3e;">✓</span>' : ''}</div>
+                <div style="font-size:12px;color:#5c6370;font-weight:700;">財經・投資理財</div>
+              </div>
+            </button>
+            <button class="yt-item" onclick="openYTChannel('xiaolu')">
+              <div class="yt-avatar" style="background:#ffe3e3;">🦌</div>
+              <div style="flex:1;">
+                <div style="font-size:15px;font-weight:900;">小鹿老師 ${v.xiaolu ? '<span style="color:#2b8a3e;">✓</span>' : ''}</div>
+                <div style="font-size:12px;color:#5c6370;font-weight:700;">神秘頻道</div>
+              </div>
+            </button>
+            <button class="yt-item ${haohaoUnlocked ? '' : 'locked'}" onclick="openYTChannel('haohao')">
+              <div class="yt-avatar" style="background:#fff3bf;">${haohaoUnlocked ? '🥔' : '🔒'}</div>
+              <div style="flex:1;">
+                <div style="font-size:15px;font-weight:900;">吃貨蝦土豆 ${state.flags.gotBananaHint ? '<span style="color:#2b8a3e;">✓</span>' : ''}</div>
+                <div style="font-size:12px;color:#5c6370;font-weight:700;">${haohaoUnlocked ? '大胃王・美食探索' : '需先看完上方兩個頻道'}</div>
+              </div>
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function showDramaJoke(idx) {
+      SFX.click();
+      const d = AI_DRAMAS[idx];
+      if (!d) return;
+      showToast(`${d.emoji} ${d.joke}`, 2800);
+    }
+
+    function openYTChannel(ch) {
+      const scr = byId('tablet-screen');
+      if (ch === 'invest') {
+        SFX.click();
+        state.tabletVisited.invest = true;
+        scr.innerHTML = `
+          <div class="stamp-box">
+            <div style="font-size:40px;">📊💹</div>
+            <h3 style="margin:6px 0;font-size:18px;font-weight:900;">投資嗨什麼</h3>
+            <div style="background:#e7f5ff;border:2px solid #228be6;border-radius:12px;padding:10px;font-size:15px;font-weight:900;color:#1864ab;margin:8px 0;">
+              「我只提供 ETF 投資資訊」
+            </div>
+            <p style="font-size:13px;font-weight:800;color:#495057;margin:8px 0 12px;">
+              肉猴醬：「0050 又不能吃啦……肚子更餓了！」
+            </p>
+            <button class="mini-btn" onclick="openTabletApp('yt')">← 回頻道列表</button>
+          </div>
+        `;
+      } else if (ch === 'xiaolu') {
+        SFX.click();
+        state.tabletVisited.xiaolu = true;
+        SFX.error();
+        scr.innerHTML = `
+          <div class="stamp-box shake">
+            <div style="font-size:38px;">⚠️</div>
+            <div class="black-stamp">內容低俗，全面下架</div>
+            <p style="font-size:13px;font-weight:800;color:#495057;margin:8px 0 12px;">
+              （影片已消失……看來這裡找不到吃的！）
+            </p>
+            <button class="mini-btn" onclick="openTabletApp('yt')">← 回頻道列表</button>
+          </div>
+        `;
+      } else if (ch === 'haohao') {
+        if (!state.tabletVisited.invest || !state.tabletVisited.xiaolu) {
+          SFX.error();
+          const missing = [];
+          if (!state.tabletVisited.invest) missing.push('投資嗨什麼');
+          if (!state.tabletVisited.xiaolu) missing.push('小鹿老師');
+          showToast(`🔒 先看完「${missing.join('、')}」才能點擊吃貨蝦土豆喔！`, 2600);
+          return;
+        }
+        if (state.flags.gotBananaHint) {
+          SFX.banana();
+          renderHaohaoReveal();
+          return;
+        }
+        SFX.click();
+        haohaoQuizSelected.clear();
+        renderHaohaoQuiz();
+      }
+    }
+
+    function renderHaohaoQuiz() {
+      const scr = byId('tablet-screen');
+      scr.innerHTML = `
+        <div class="stamp-box" id="haohao-quiz-box" style="background:linear-gradient(180deg,#fff9db,#ffe066);">
+          <div style="font-size:40px;">🥔🍤</div>
+          <h3 style="margin:4px 0;font-size:19px;font-weight:900;">吃貨蝦土豆</h3>
+          <div style="font-size:14px;font-weight:900;color:#c92a2a;margin:6px 0 4px;">
+            「你想知道如何能吃飽嗎?」
+          </div>
+          <div style="font-size:14px;font-weight:900;color:#231f20;margin-bottom:4px;">
+            「OK啦! 我常講那些話?」
+          </div>
+          <div style="font-size:11px;font-weight:800;color:#5c3d00;">（請點擊選出正確選項）</div>
+          <div class="quiz-choices">
+            ${HAOHAO_OPTIONS.map((opt, idx) => {
+              const sel = haohaoQuizSelected.has(idx);
+              return `
+                <button type="button" class="quiz-choice ${sel ? 'selected' : ''}" onclick="toggleHaohaoChoice(${idx})">
+                  <span>「${opt}」</span>
+                  <span>${sel ? '✅' : '⬜'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="big-btn success" onclick="submitHaohaoQuiz()">✅ 送出答案</button>
+            <button class="mini-btn" style="align-self:center;" onclick="openTabletApp('yt')">← 回頻道列表</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleHaohaoChoice(idx) {
+      SFX.click();
+      if (haohaoQuizSelected.has(idx)) {
+        haohaoQuizSelected.delete(idx);
+      } else {
+        haohaoQuizSelected.add(idx);
+      }
+      renderHaohaoQuiz();
+    }
+
+    function submitHaohaoQuiz() {
+      if (haohaoQuizSelected.size === 0) {
+        showToast('請先點選選項喔！');
+        return;
+      }
+      const isCorrect =
+        haohaoQuizSelected.size === 2 &&
+        haohaoQuizSelected.has(0) &&
+        haohaoQuizSelected.has(1);
+      if (isCorrect) {
+        state.tabletVisited.haohao = true;
+        state.flags.gotBananaHint = true;
+        SFX.banana();
+        renderHaohaoReveal();
+      } else {
+        SFX.error();
+        triggerShake('haohao-quiz-box');
+        if (haohaoQuizSelected.has(2)) {
+          showToast('答錯啦！蝦土豆才不會講「牛逼!」，再選一次！', 2500);
+        } else {
+          showToast('還差一句喔！請把蝦土豆常講的話都選起來！', 2300);
+        }
+      }
+    }
+
+    function renderHaohaoReveal() {
+      const scr = byId('tablet-screen');
+      scr.innerHTML = `
+        <div class="stamp-box" style="background:linear-gradient(180deg,#fff9db,#ffe066);">
+          <div style="font-size:48px;">🍌✨</div>
+          <h3 style="margin:4px 0;font-size:19px;font-weight:900;">吃貨蝦土豆</h3>
+          <div style="font-size:13px;font-weight:900;color:#2b8a3e;margin:4px 0;">
+            答對啦！「好油喔!」、「阿鳥威!」
+          </div>
+          <p style="font-size:14px;font-weight:900;line-height:1.6;margin:8px 0;color:#c92a2a;background:#fffdf5;border:2.5px dashed #f08c00;border-radius:12px;padding:10px;">
+            黃金香蕉：吃一根就能飽一個禮拜！
+          </p>
+          <p style="font-size:12px;font-weight:800;color:#495057;margin:6px 0 12px;">
+            門口似乎傳來爸爸的小聲呼喚……快去門口找爸爸吧！
+          </p>
+          <button class="big-btn success" onclick="goMeetDadFromTablet()">🚪 去門口找爸爸！</button>
+        </div>
+      `;
+    }
+
+    function goMeetDadFromTablet() {
+      SFX.click();
+      closeModal('tablet-overlay');
+      state.mode = 'explore';
+      showDialogue([
+        { speaker: '肉猴醬', portrait: 'monkey_happy', text: '原來「黃金香蕉：吃一根就能飽一個禮拜！」快去門口找爸爸吧！' },
+      ]);
+    }
+
+    function showStageClearEnding() {
+      state.flags.cleared = true;
+      closeModal('tablet-overlay');
+      state.mode = 'ending';
+      SFX.win();
+
+      const gotList = getCollectedCount();
+      const v = state.tabletVisited;
+      const achBox = byId('ending-ach');
+      const isLostMaster = v.xhs && v.tiktok && v.invest && v.xiaolu;
+
+      byId('ending-stats').innerHTML =
+        `收集道具：<strong>${gotList}/5</strong> ｜ 持有香蕉幣：<strong>${state.player.coins}</strong>`;
+      achBox.innerHTML = isLostMaster
+        ? `<div class="achievement-pill">🏆 隱藏成就：演算法迷路大師</div>`
+        : '';
+      openModal('ending-overlay');
+    }
+
+    // =====================================================
+    // 背包與重新開始
+    // =====================================================
+    function openBag() {
+      if (!state) return;
+      SFX.click();
+      const box = byId('bag-list');
+      const entries = Object.entries(state.inventory).filter(([k, qty]) => qty > 0 && ITEM_DEFS[k]);
+      if (!entries.length) {
+        box.innerHTML = `<div style="font-size:13px;font-weight:800;color:#868e96;text-align:center;padding:12px;">背包目前空空的……在家裡四處調查翻翻看吧！</div>`;
+      } else {
+        box.innerHTML = entries.map(([k, qty]) => {
+          const d = ITEM_DEFS[k];
+          return `
+            <div class="item-row">
+              <div>
+                <div class="item-name">${d.emoji} ${d.name}${d.reusable ? '' : ` ×${qty}`}</div>
+                <div class="item-desc">${d.desc}</div>
+              </div>
+              ${d.reusable
+                ? `<span class="mini-btn" style="opacity:0.65;cursor:default;">戰鬥用</span>`
+                : (d.consumable ? `<button class="mini-btn" onclick="useBagItem('${k}')">吃掉</button>` : '')}
+            </div>
+          `;
+        }).join('');
+      }
+      openModal('bag-overlay');
+    }
+
+    function useBagItem(key) {
+      if (!state.inventory[key]) return;
+      const d = ITEM_DEFS[key];
+      if (!d || d.reusable) return;
+      state.inventory[key]--;
+      if (d.healHp) state.player.hp = Math.min(state.player.maxHp, state.player.hp + d.healHp);
+      if (d.healSp) state.player.sp = Math.min(state.player.maxSp, state.player.sp + d.healSp);
+      SFX.heal();
+      updateHUD();
+      openBag();
+      showToast(`吃掉了 ${d.emoji} ${d.name}！`);
+    }
+
+    function restartGame() {
+      SFX.click();
+      BGM.stop();
+      clearDanceTimer();
+      clearBattleTimers();
+      closeModal('restart-overlay');
+      closeModal('ending-overlay');
+      closeModal('battle-overlay');
+      closeModal('mom-attack-overlay');
+      closeModal('tablet-overlay');
+      closeModal('video-overlay');
+      closeModal('bag-overlay');
+      closeModal('dialogue-overlay');
+      if (byId('battle-leave-wrap')) byId('battle-leave-wrap').classList.remove('show');
+      if (byId('battle-cmds')) byId('battle-cmds').style.display = 'grid';
+      setLightsOff(false);
+      initState();
+      openModal('title-overlay');
+    }
+
+    // =====================================================
+    // 觸控方向鍵（多點支援 + 滑動換向，防斷觸）
+    // =====================================================
+    const activeDirs = new Set();
+    const dpadPointers = new Map();
+
+    function syncDpadUI() {
+      ['up', 'down', 'left', 'right'].forEach((dir) => {
+        const el = byId(`dpad-${dir}`);
+        if (el) el.classList.toggle('active', activeDirs.has(dir));
+      });
+    }
+
+    function recomputeActiveDirs() {
+      activeDirs.clear();
+      dpadPointers.forEach((dir) => {
+        if (dir) activeDirs.add(dir);
+      });
+      syncDpadUI();
+    }
+
+    function releaseAllDirs() {
+      dpadPointers.clear();
+      activeDirs.clear();
+      syncDpadUI();
+    }
+
+    function dirFromPoint(x, y) {
+      const el = document.elementFromPoint(x, y);
+      if (el) {
+        const btn = el.closest('.dpad-btn');
+        if (btn && btn.dataset.dir) return btn.dataset.dir;
+      }
+      const dpad = byId('dpad');
+      if (!dpad) return null;
+      const r = dpad.getBoundingClientRect();
+      if (x < r.left - 18 || x > r.right + 18 || y < r.top - 18 || y > r.bottom + 18) return null;
+      const dx = x - (r.left + r.width / 2);
+      const dy = y - (r.top + r.height / 2);
+      if (Math.hypot(dx, dy) < 10) return null;
+      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    }
+
+    function bindDpadControls() {
+      const dpad = byId('dpad');
+      if (!dpad) return;
+
+      dpad.addEventListener('pointerdown', (e) => {
+        if (!state || state.mode !== 'explore') return;
+        SafeAudio.ensure();
+        BGM.resumeIfNeeded();
+        const btn = e.target && e.target.closest('.dpad-btn');
+        const dir = (btn && btn.dataset.dir) || dirFromPoint(e.clientX, e.clientY);
+        if (!dir) return;
+        if (e.cancelable) e.preventDefault();
+        pendingLightSwitch = false;
+        state.path = [];
+        dpadPointers.set(e.pointerId, dir);
+        recomputeActiveDirs();
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!dpadPointers.has(e.pointerId)) return;
+        const dir = dirFromPoint(e.clientX, e.clientY);
+        if (dir) {
+          dpadPointers.set(e.pointerId, dir);
+          recomputeActiveDirs();
+        }
+      });
+
+      const endPointer = (e) => {
+        if (!dpadPointers.has(e.pointerId)) return;
+        dpadPointers.delete(e.pointerId);
+        recomputeActiveDirs();
+      };
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+      window.addEventListener('blur', releaseAllDirs);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          releaseAllDirs();
+          Object.values(BGM.slots).forEach((s) => {
+            if (s.el) {
+              try { s.el.pause(); } catch (_) {}
+            }
+          });
+        } else {
+          BGM.resumeIfNeeded();
+        }
+      });
+    }
+
+    // =====================================================
+    // 全畫面跟隨鏡頭 Canvas 繪製與點擊地面尋路
+    // =====================================================
+    const canvas = byId('game-canvas');
+    const ctx = canvas.getContext('2d');
+    let viewW = 390;
+    let viewH = 700;
+    let camScale = 1;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.max(1, Math.round(viewW * dpr));
+      canvas.height = Math.max(1, Math.round(viewH * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const minDim = Math.min(viewW, viewH);
+      camScale = Math.max(1.2, Math.min(1.65, Math.max(minDim / 315, viewH / 640)));
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: state.player.x + (sx - viewW / 2) / camScale,
+        y: state.player.y + (sy - viewH / 2) / camScale,
+      };
+    }
+
+    function findTapTarget(wx, wy) {
+      for (const n of NPCS) {
+        if (n.id === 'gian' && !state.flags.charlieAppeared) continue;
+        if (Math.hypot(wx - n.x, wy - n.y) <= 42) {
+          return {
+            id: n.id, x: n.x, y: n.y,
+            dist: Math.hypot(state.player.x - n.x, state.player.y - n.y),
+            range: 84,
+          };
+        }
+      }
+      for (const it of FLOOR_ITEMS) {
+        if (state.flags[it.flag]) continue;
+        if (Math.hypot(wx - it.x, wy - it.y) <= 36) {
+          return {
+            id: it.id, x: it.x, y: it.y,
+            dist: Math.hypot(state.player.x - it.x, state.player.y - it.y),
+            range: 72,
+          };
+        }
+      }
+      if (!state.flags.gotTablet && state.flags.momDefeated) {
+        const momBed = FURNITURE.find((f) => f.id === 'mom_bed');
+        if (Math.hypot(wx - TABLET_POS.x, wy - TABLET_POS.y) <= 48) {
+          return {
+            id: 'tablet', x: TABLET_POS.x, y: TABLET_POS.y,
+            dist: momBed ? distToRect(momBed.x, momBed.y, momBed.w, momBed.h, state.player.x, state.player.y) : 999,
+            range: 76,
+          };
+        }
+      }
+      for (const f of FURNITURE) {
+        if (wx >= f.x && wx <= f.x + f.w && wy >= f.y && wy <= f.y + f.h) {
+          return {
+            id: f.id, x: f.x + f.w / 2, y: f.y + f.h / 2,
+            dist: distToRect(f.x, f.y, f.w, f.h, state.player.x, state.player.y),
+            range: 62,
+          };
+        }
+      }
+      return null;
+    }
+
+    function bindCanvasTouch() {
+      let dragging = false;
+      let lastDragPath = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!state || state.mode !== 'explore') return;
+        SafeAudio.ensure();
+        BGM.resumeIfNeeded();
+        const w = screenToWorld(e.clientX, e.clientY);
+        ripples.push({ x: w.x, y: w.y, t: 0 });
+        if (ripples.length > 8) ripples.shift();
+
+        const tapped = findTapTarget(w.x, w.y);
+        if (tapped && tapped.dist <= tapped.range) {
+          pendingLightSwitch = false;
+          haptic(10);
+          interactById(tapped.id);
+          return;
+        }
+        const hitLightWall =
+          w.x >= LIGHT_SWITCH_WALL.x - 14 &&
+          w.x <= LIGHT_SWITCH_WALL.x + LIGHT_SWITCH_WALL.w &&
+          w.y >= LIGHT_SWITCH_WALL.y &&
+          w.y <= LIGHT_SWITCH_WALL.y + LIGHT_SWITCH_WALL.h;
+        if (hitLightWall) {
+          if (state.player.x >= 942 && state.player.y >= LIGHT_SWITCH_WALL.y && state.player.y <= LIGHT_SWITCH_WALL.y + LIGHT_SWITCH_WALL.h) {
+            triggerLightOffEasterEgg();
+            return;
+          }
+          pendingLightSwitch = true;
+          dragging = true;
+          state.path = findPath(state.player.x, state.player.y, LIGHT_SWITCH_WALL.x - 24, w.y);
+          return;
+        }
+        pendingLightSwitch = false;
+        dragging = true;
+        state.path = findPath(state.player.x, state.player.y, w.x, w.y);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragging || !state || state.mode !== 'explore') return;
+        const now = performance.now();
+        if (now - lastDragPath < 140) return;
+        lastDragPath = now;
+        pendingLightSwitch = false;
+        const w = screenToWorld(e.clientX, e.clientY);
+        state.path = findPath(state.player.x, state.player.y, w.x, w.y);
+      });
+
+      const stopDrag = () => { dragging = false; };
+      window.addEventListener('pointerup', stopDrag);
+      window.addEventListener('pointercancel', stopDrag);
+    }
+
+    function movePlayer(dx, dy, dt) {
+      const len = Math.hypot(dx, dy);
+      if (!len) return;
+      const vx = (dx / len) * state.player.speed * dt;
+      const vy = (dy / len) * state.player.speed * dt;
+      if (dx !== 0) state.player.facing = dx > 0 ? 1 : -1;
+
+      const nx = state.player.x + vx;
+      const ny = state.player.y + vy;
+      const pad = state.player.r - 2;
+      if (!isSolidAt(nx, state.player.y, pad)) {
+        state.player.x = nx;
+      } else if (dx > 0 && rectHitCircle(LIGHT_SWITCH_WALL.x, LIGHT_SWITCH_WALL.y, LIGHT_SWITCH_WALL.w, LIGHT_SWITCH_WALL.h, nx, state.player.y, pad)) {
+        triggerLightOffEasterEgg();
+        return;
+      }
+      if (!isSolidAt(state.player.x, ny, pad)) state.player.y = ny;
+
+      if (state.player.x >= 962 && state.player.y >= LIGHT_SWITCH_WALL.y && state.player.y <= LIGHT_SWITCH_WALL.y + LIGHT_SWITCH_WALL.h) {
+        triggerLightOffEasterEgg();
+      }
+    }
+
+    function update(dt) {
+      if (!state) return;
+      state.time += dt;
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        ripples[i].t += dt;
+        if (ripples[i].t > 0.55) ripples.splice(i, 1);
+      }
+
+      if (state.mode !== 'explore') return;
+
+      // 飽足感與活力值每 30 秒各減少 2%
+      state.decayTimer += dt;
+      if (state.decayTimer >= 30) {
+        state.decayTimer -= 30;
+        const hpLoss = Math.max(1, Math.round(state.player.maxHp * 0.02));
+        const spLoss = Math.max(1, Math.round(state.player.maxSp * 0.02));
+        const prevHp = state.player.hp;
+        const prevSp = state.player.sp;
+        const wasTired = isPlayerTired();
+        state.player.hp = Math.max(1, state.player.hp - hpLoss);
+        state.player.sp = Math.max(0, state.player.sp - spLoss);
+        updateHUD();
+        const nowTired = isPlayerTired();
+        if (!wasTired && nowTired) {
+          SFX.growl();
+          state.tiredToastShown = true;
+          showToast('我好累!好想睡!zzz', 2800);
+        } else if (state.player.hp < prevHp || state.player.sp < prevSp) {
+          if (state.player.hp <= 20) {
+            SFX.growl();
+            showToast('咕嚕嚕……肚子超餓！飽足感 -2%、活力值 -2%');
+          } else {
+            showToast('時間流逝……飽足感 -2%、活力值 -2%');
+          }
+        }
+      }
+
+      // 媽媽睡著後發出打呼聲
+      if (isMomAsleep() && !state.flags.cleared) {
+        state.snoreTimer += dt;
+        const momNpc = NPCS.find((n) => n.id === 'mom');
+        const nearMom = momNpc ? Math.hypot(state.player.x - momNpc.x, state.player.y - momNpc.y) < 420 : true;
+        if (!state.flags.snoreTriggeredOnce) {
+          state.flags.snoreTriggeredOnce = true;
+          state.snoreTimer = 0;
+          SFX.snore();
+          showToast('💤 媽媽房傳來打呼聲……好像睡著了！');
+        } else if (state.snoreTimer >= 6.5) {
+          state.snoreTimer = 0;
+          if (nearMom) SFX.snore();
+        }
+      }
+
+      if (activeDirs.size > 0) {
+        let dx = 0;
+        let dy = 0;
+        if (activeDirs.has('left')) dx -= 1;
+        if (activeDirs.has('right')) dx += 1;
+        if (activeDirs.has('up')) dy -= 1;
+        if (activeDirs.has('down')) dy += 1;
+        movePlayer(dx, dy, dt);
+      } else if (state.path.length > 0) {
+        const next = state.path[0];
+        const dx = next.x - state.player.x;
+        const dy = next.y - state.player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 8) {
+          state.path.shift();
+          if (state.path.length === 0 && pendingLightSwitch) {
+            if (state.player.x >= 942 && state.player.y >= LIGHT_SWITCH_WALL.y && state.player.y <= LIGHT_SWITCH_WALL.y + LIGHT_SWITCH_WALL.h) {
+              triggerLightOffEasterEgg();
+              return;
+            }
+            pendingLightSwitch = false;
+          }
+        } else {
+          movePlayer(dx, dy, dt);
+        }
+      }
+
+      if (state.mode !== 'explore') return;
+
+      const near = getNearbyTarget();
+      const lbl = byId('near-label');
+      const btn = byId('interact-btn');
+      if (near && lbl && btn) {
+        lbl.textContent = `${near.emoji} ${near.name}`;
+        lbl.classList.add('show');
+        btn.classList.add('pulse');
+      } else if (lbl && btn) {
+        lbl.classList.remove('show');
+        btn.classList.remove('pulse');
+      }
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawCharacter(x, y, radius, bodyColor, imgKey, emoji, label, isHero) {
+      const r = isHero ? radius * 1.32 : radius;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + r * 0.85, r * 0.82, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = bodyColor;
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = isHero ? 4 : 3;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const validImg = resolveValidCanvasImg(imgKey);
+      if (validImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, r - 2.5, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(validImg, x - r, y - r, r * 2, r * 2);
+        ctx.restore();
+      } else {
+        ctx.font = `${Math.round(r * 1.25)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(emoji, x, y + 1);
+      }
+
+      if (label) {
+        const ly = y - r - 12;
+        ctx.font = `900 ${isHero ? 14 : 12}px "Noto Sans TC", sans-serif`;
+        const tw = ctx.measureText(label).width;
+        const pw = tw + 12;
+        const ph = isHero ? 20 : 18;
+        ctx.fillStyle = isHero ? '#ffe066' : 'rgba(255,253,245,0.95)';
+        ctx.strokeStyle = '#231f20';
+        ctx.lineWidth = 2;
+        drawRoundRect(x - pw / 2, ly - ph / 2, pw, ph, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#231f20';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, ly + 0.5);
+      }
+    }
+
+    // 主角非戰鬥低於 50% 時的頭頂對話泡泡
+    function drawTiredBubble(x, y, radius) {
+      const text = '我好累!好想睡!zzz';
+      const bob = Math.sin(state.time * 4) * 2.5;
+      const r = radius * 1.32;
+      ctx.font = '900 13px "Noto Sans TC", sans-serif';
+      const tw = ctx.measureText(text).width;
+      const pw = tw + 18;
+      const ph = 26;
+      const tipY = y - r - 28 + bob;
+      const bx = x - pw / 2;
+      const by = tipY - 6 - ph;
+
+      // 氣泡陰影
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      drawRoundRect(bx + 2, by + 3, pw, ph, 12);
+      ctx.fill();
+
+      // 氣泡本體
+      ctx.fillStyle = '#fffdf5';
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 2.5;
+      drawRoundRect(bx, by, pw, ph, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // 氣泡尖角
+      ctx.fillStyle = '#fffdf5';
+      ctx.beginPath();
+      ctx.moveTo(x - 6, by + ph - 1.5);
+      ctx.lineTo(x + 6, by + ph - 1.5);
+      ctx.lineTo(x, tipY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#231f20';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, by + ph);
+      ctx.lineTo(x, tipY);
+      ctx.lineTo(x + 6, by + ph);
+      ctx.stroke();
+
+      // 提示詞文字
+      ctx.fillStyle = '#c92a2a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, by + ph / 2 + 0.5);
+    }
+
+    function drawSparkle(x, y, phase = 0) {
+      const s = 6 + Math.sin(state.time * 5 + phase) * 2.5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#ffe066';
+      ctx.strokeStyle = '#e67700';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.35, -s * 0.35);
+      ctx.lineTo(s, 0);
+      ctx.lineTo(s * 0.35, s * 0.35);
+      ctx.lineTo(0, s);
+      ctx.lineTo(-s * 0.35, s * 0.35);
+      ctx.lineTo(-s, 0);
+      ctx.lineTo(-s * 0.35, -s * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      if (!state) return;
+      ctx.fillStyle = '#1b2234';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.save();
+      ctx.translate(viewW / 2, viewH / 2);
+      ctx.scale(camScale, camScale);
+      ctx.translate(-state.player.x, -state.player.y);
+
+      ctx.fillStyle = '#3a4661';
+      drawRoundRect(-112, 438, 120, 134, 14);
+      ctx.fill();
+      ctx.fillRect(-16, 438, 18, 134);
+      ctx.fillStyle = '#ced4da';
+      ctx.font = '900 13px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('家門外', -56, 505);
+
+      ctx.fillStyle = '#fff9e6';
+      ctx.fillRect(18, 18, WORLD_W - 36, WORLD_H - 36);
+      ctx.fillRect(0, 438, 20, 134);
+
+      ROOMS.forEach((rm) => {
+        ctx.fillStyle = rm.bg;
+        ctx.fillRect(rm.x, rm.y, rm.w, rm.h);
+      });
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.045)';
+      ctx.lineWidth = 1;
+      for (let x = 20; x < WORLD_W; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 18);
+        ctx.lineTo(x, WORLD_H - 18);
+        ctx.stroke();
+      }
+      for (let y = 18; y < WORLD_H; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(18, y);
+        ctx.lineTo(WORLD_W - 18, y);
+        ctx.stroke();
+      }
+
+      if (state.path && state.path.length > 0) {
+        ctx.fillStyle = 'rgba(250, 176, 5, 0.72)';
+        for (let i = 0; i < state.path.length; i += 2) {
+          const pt = state.path[i];
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ripples.forEach((rp) => {
+        const progress = rp.t / 0.55;
+        ctx.strokeStyle = `rgba(250, 176, 5, ${Math.max(0, 1 - progress)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 8 + progress * 24, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      FURNITURE.forEach((f) => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        drawRoundRect(f.x + 4, f.y + 6, f.w, f.h, 14);
+        ctx.fill();
+
+        ctx.fillStyle = f.color;
+        ctx.strokeStyle = '#231f20';
+        ctx.lineWidth = 3;
+        drawRoundRect(f.x, f.y, f.w, f.h, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        if (f.id === 'mom_bed') {
+          ctx.fillStyle = '#fff';
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 2;
+          drawRoundRect(f.x + 18, f.y + 18, 66, 40, 10);
+          ctx.fill();
+          ctx.stroke();
+          drawRoundRect(f.x + 100, f.y + 18, 66, 40, 10);
+          ctx.fill();
+          ctx.stroke();
+        } else if (f.id === 'hero_bed') {
+          ctx.fillStyle = '#fff';
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 2;
+          drawRoundRect(f.x + 36, f.y + 16, 110, 44, 10);
+          ctx.fill();
+          ctx.stroke();
+        } else if (f.id === 'bookshelf') {
+          const bookColors = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#ffa94d', '#b197fc'];
+          bookColors.forEach((c, idx) => {
+            ctx.fillStyle = c;
+            ctx.fillRect(f.x + 14 + idx * 24, f.y + 8, 16, 16);
+          });
+        } else if (f.id === 'plant') {
+          ctx.fillStyle = '#40916c';
+          ctx.beginPath();
+          ctx.arc(f.x + f.w / 2, f.y + 18, 18, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (f.id === 'coffee_table') {
+          ctx.fillStyle = '#fff9db';
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 1.5;
+          drawRoundRect(f.x + 14, f.y + 12, f.w - 28, f.h - 24, 6);
+          ctx.fill();
+          ctx.stroke();
+        } else if (f.id === 'dresser') {
+          ctx.fillStyle = '#d0ebff';
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 1.5;
+          drawRoundRect(f.x + 14, f.y + 7, f.w - 28, 14, 6);
+          ctx.fill();
+          ctx.stroke();
+        } else if (f.id === 'wardrobe') {
+          ctx.strokeStyle = '#231f20';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(f.x + f.w / 2, f.y + 6);
+          ctx.lineTo(f.x + f.w / 2, f.y + f.h - 6);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = f.textColor;
+        ctx.font = '900 18px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(f.label, f.x + f.w / 2, f.y + f.h / 2 + (f.id === 'mom_bed' ? 16 : 0));
+
+        if ((f.id === 'fridge' && !state.flags.gotWatermelon) ||
+            (f.id === 'tv' && !state.flags.gotSquishy) ||
+            (f.id === 'pc' && !state.flags.gotHomework) ||
+            (f.id === 'snack' && !state.flags.searchedSnack) ||
+            (f.id === 'sofa' && !state.flags.searchedSofa) ||
+            (f.id === 'plant' && !state.flags.gotPlant) ||
+            (f.id === 'coffee_table' && !state.flags.gotCoffeeTable) ||
+            (f.id === 'hall_cabinet' && !state.flags.gotHallCabinet) ||
+            (f.id === 'bookshelf' && !state.flags.gotBookshelf) ||
+            (f.id === 'dresser' && !state.flags.gotDresser) ||
+            (f.id === 'wardrobe' && !state.flags.gotWardrobe) ||
+            (f.id === 'toy_box' && !state.flags.gotToyBox)) {
+          drawSparkle(f.x + f.w - 18, f.y + 20, f.x);
+        }
+        if (f.id === 'hero_bed' && state.flags.gotTablet && !state.flags.cleared) {
+          drawSparkle(f.x + f.w / 2, f.y + 22, 1.5);
+        }
+      });
+
+      WALLS.forEach((w) => {
+        ctx.fillStyle = '#231f20';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+      });
+
+      if (!state.flags.gotTablet) {
+        const glow = 0.25 + 0.15 * Math.sin(state.time * 5);
+        ctx.fillStyle = `rgba(116, 192, 252, ${glow})`;
+        ctx.beginPath();
+        ctx.arc(TABLET_POS.x, TABLET_POS.y, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1f2430';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        drawRoundRect(TABLET_POS.x - 16, TABLET_POS.y - 12, 32, 24, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#74c0fc';
+        ctx.fillRect(TABLET_POS.x - 12, TABLET_POS.y - 8, 24, 16);
+        drawSparkle(TABLET_POS.x + 14, TABLET_POS.y - 14, 2.2);
+      }
+
+      FLOOR_ITEMS.forEach((it) => {
+        if (state.flags[it.flag]) return;
+        const bob = Math.sin(state.time * 4) * 2.5;
+        ctx.fillStyle = 'rgba(255, 224, 102, 0.35)';
+        ctx.beginPath();
+        ctx.arc(it.x, it.y + bob, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = '28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.emoji, it.x, it.y + bob);
+        drawSparkle(it.x + 16, it.y - 16 + bob, 0.8);
+      });
+
+      const momAsleep = isMomAsleep();
+      NPCS.forEach((n) => {
+        if (n.id === 'gian' && !state.flags.charlieAppeared) return;
+        const isMom = n.id === 'mom';
+        const dispName = isMom && momAsleep ? '媽媽 💤' : n.name;
+        const dispEmoji = isMom && momAsleep ? '😴' : n.emoji;
+        const bob = Math.sin(state.time * 3 + n.x) * (isMom && momAsleep ? 1.2 : 2.5);
+        let dispImgKey = n.imgKey;
+        if (isMom) {
+          dispImgKey = momAsleep ? 'mom_sleep' : 'mom_angry';
+        } else if (n.id === 'gian') {
+          dispImgKey = state.flags.mosquitoDefeated ? 'gian_happy' : 'gian';
+        } else if (n.id === 'shubi') {
+          dispImgKey = state.flags.shubiStage >= 1 ? 'shubi_laugh' : 'shubi';
+        } else if (n.id === 'dad' && state.flags.gotBananaHint) {
+          dispImgKey = getCollectedCount() >= 5 ? 'dad_wink' : 'dad_serious';
+        }
+        drawCharacter(n.x, n.y + bob, 22, n.bodyColor, dispImgKey, dispEmoji, dispName, false);
+        if (n.id === 'gian' && !state.flags.mosquitoDefeated) {
+          drawSparkle(n.x + 22, n.y - 22 + bob, 0.5);
+        }
+        if (isMom && momAsleep) {
+          ctx.font = '900 18px sans-serif';
+          ctx.fillStyle = '#339af0';
+          ctx.fillText('Zzz', n.x + 28, n.y - 24 - ((state.time * 18) % 16));
+        }
+      });
+
+      const moving = activeDirs.size > 0 || state.path.length > 0;
+      const walkBob = moving ? Math.abs(Math.sin(state.time * 14)) * 5 : Math.sin(state.time * 3) * 1.5;
+      const heroImgKey = isPlayerTired() ? 'monkey_tired' : 'monkey';
+      const heroEmoji = isPlayerTired() ? '🥱' : '🐵';
+      drawCharacter(
+        state.player.x,
+        state.player.y - walkBob,
+        state.player.r,
+        '#fab005',
+        heroImgKey,
+        heroEmoji,
+        '肉猴醬',
+        true
+      );
+
+      // 非戰鬥狀態下，飽足感或活力值低於 50% 顯示頭頂疲累氣泡
+      if (isPlayerTired()) {
+        drawTiredBubble(state.player.x, state.player.y - walkBob, state.player.r);
+      }
+
+      ctx.restore();
+
+      // 關燈彩蛋：將整張地圖畫布壓暗為暗灰色（備援，狀態列位於上層不受影響）
+      if (state.lightsOff) {
+        ctx.fillStyle = 'rgba(34, 36, 40, 0.68)';
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+    }
+
+    function loop(ts) {
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000 || 0));
+      lastTs = ts;
+      try {
+        update(dt);
+        draw();
+      } catch (err) {
+        showErrorBanner(`畫面執行異常：${err && err.message ? err.message : err}`);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // =====================================================
+    // 安全啟動流程
+    // =====================================================
+    function bootGame() {
+      try {
+        preloadImages();
+        BGM.init();
+        initState();
+        resizeCanvas();
+        bindDpadControls();
+        bindCanvasTouch();
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+        lastTs = performance.now();
+        requestAnimationFrame(loop);
+      } catch (err) {
+        showErrorBanner(`啟動失敗：${err && err.message ? err.message : err}`);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootGame);
+    } else {
+      bootGame();
+    }
+  </script>
+</body>
+</html>
